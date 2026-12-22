@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIFERD ART Management System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- html2pdf.js untuk Download PDF A4 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              orange: '#ea580c',
+              red: '#dc2626',
+              dark: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    /* Scrollbar rapi */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Pengaturan Kertas A4 untuk Preview & Print */
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      color: #0f172a;
+      padding: 14mm;
+      margin: 0 auto;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+      box-sizing: border-box;
+    }
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      body * { visibility: hidden !important; }
+      #printArea, #printArea * { visibility: visible !important; }
+      #printArea {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+    .page-break { page-break-before: always; }
+    /* Mockup Canvas Container */
+    .mockup-stage {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 antialiased min-h-screen">
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 no-print"></div>
+
+  <!-- ==================== MODAL CONTAINER ==================== -->
+  <div id="modalOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] hidden items-center justify-center p-3 sm:p-6 overflow-y-auto no-print">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b bg-slate-900 text-white">
+        <h3 id="modalTitle" class="font-bold text-base sm:text-lg">Detail</h3>
+        <div class="flex items-center gap-2">
+          <div id="modalHeaderActions" class="flex items-center gap-2"></div>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-white/10 transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+      <div id="modalBody" class="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50"></div>
+    </div>
+  </div>
+
+  <!-- ==================== HIDDEN PRINT AREA ==================== -->
+  <div id="printArea" class="hidden"></div>
+
+  <!-- ==================== LOGIN SCREEN (3 PORTAL) ==================== -->
+  <div id="loginScreen" class="min-h-screen flex flex-col lg:flex-row bg-slate-950 text-white">
+    <!-- Left Branding Panel -->
+    <div class="lg:w-1/2 p-8 lg:p-16 flex flex-col justify-between bg-gradient-to-br from-slate-950 via-slate-900 to-orange-950 relative overflow-hidden">
+      <div class="absolute -right-24 -top-24 w-96 h-96 bg-orange-600/20 rounded-full blur-3xl"></div>
+      <div class="absolute -left-24 -bottom-24 w-80 h-80 bg-red-600/15 rounded-full blur-3xl"></div>
+      <div class="relative z-10 flex items-center gap-3">
+        <div id="loginLogoWrap" class="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center font-extrabold text-xl shadow-lg overflow-hidden">DA</div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight">DIFERD ART</h1>
+          <p class="text-xs text-slate-400 uppercase tracking-widest">Management System</p>
+        </div>
+      </div>
+      <div class="relative z-10 my-12 lg:my-0">
+        <span class="inline-block px-3 py-1 rounded-full bg-orange-500/20 border border-orange-500/30 text-orange-300 text-xs font-semibold mb-4">POS • PRODUKSI • AKUNTANSI • MOCKUP</span>
+        <h2 class="text-3xl lg:text-5xl font-extrabold leading-tight mb-4">Sistem Terintegrasi Bisnis <span class="text-orange-500">Sablon & Konveksi</span></h2>
+        <p class="text-slate-300 text-sm lg:text-base max-w-lg leading-relaxed">
+          Kelola kasir penjualan, pembelian bahan baku, invoice A4 otomatis dengan lampiran mockup, pelacakan 12 tahap produksi, gaji borongan, kasbon, hingga bagi hasil 50:30:20 dalam satu platform.
+        </p>
+      </div>
+      <div class="relative z-10 text-xs text-slate-500 flex flex-wrap gap-4">
+        <span>© 2026 DIFERD ART</span>
+        <span>•</span>
+        <span>Data tersimpan lokal & aman</span>
+      </div>
+    </div>
+
+    <!-- Right Login Form Panel -->
+    <div class="lg:w-1/2 p-6 sm:p-10 lg:p-16 flex items-center justify-center bg-slate-900">
+      <div class="w-full max-w-md bg-white text-slate-900 rounded-2xl shadow-2xl p-6 sm:p-8">
+        <h3 class="text-xl font-bold mb-1">Portal Masuk</h3>
+        <p class="text-xs text-slate-500 mb-5">Pilih peran akses Anda untuk melanjutkan.</p>
+
+        <!-- Role Tabs -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl mb-6">
+          <button type="button" onclick="switchLoginTab('admin')" id="tabAdmin" class="py-2 px-2 rounded-lg text-xs font-semibold transition bg-slate-900 text-white shadow">Perusahaan</button>
+          <button type="button" onclick="switchLoginTab('investor')" id="tabInvestor" class="py-2 px-2 rounded-lg text-xs font-semibold transition text-slate-600 hover:bg-white">Investor</button>
+          <button type="button" onclick="switchLoginTab('customer')" id="tabCustomer" class="py-2 px-2 rounded-lg text-xs font-semibold transition text-slate-600 hover:bg-white">Konsumen</button>
+        </div>
+
+        <!-- Form Admin -->
+        <form id="formLoginAdmin" onsubmit="handleLoginAdmin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sandi Perusahaan / Admin</label>
+            <div class="relative">
+              <input id="adminPasswordInput" type="password" required placeholder="Masukkan sandi akses" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />
+              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-semibold text-sm shadow-lg shadow-orange-600/25 transition">
+            Masuk Dashboard Admin
+          </button>
+        </form>
+
+        <!-- Form Investor -->
+        <form id="formLoginInvestor" onsubmit="handleLoginInvestor(event)" class="space-y-4 hidden">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+            Akses <strong>Monitoring Read-Only</strong>. Data supplier & pembelian disembunyikan untuk menjaga kerahasiaan operasional.
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sandi Investor</label>
+            <div class="relative">
+              <input id="investorPasswordInput" type="password" required placeholder="Masukkan sandi investor" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />
+              <i data-lucide="shield-check" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-lg transition">
+            Masuk Portal Investor
+          </button>
+        </form>
+
+        <!-- Form Konsumen -->
+        <form id="formLoginCustomer" onsubmit="handleLoginCustomer(event)" class="space-y-4 hidden">
+          <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs">
+            Cek progres produksi PO dan preview mockup desain pesanan Anda secara real-time.
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Invoice / PO</label>
+            <input id="custInvoiceInput" type="text" required placeholder="Contoh: INV-20261219-001" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor HP / WhatsApp</label>
+            <input id="custPhoneInput" type="text" required placeholder="Contoh: 081234567890" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-semibold text-sm shadow-lg transition">
+            Cek Progres Pesanan
+          </button>
+        </form>
+
+        <p id="loginError" class="text-xs text-red-600 font-medium mt-4 hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOMER TRACKING VIEW ==================== -->
+  <div id="customerPortal" class="hidden min-h-screen bg-slate-100">
+    <header class="bg-slate-900 text-white px-4 sm:px-8 py-4 flex items-center justify-between shadow-md">
+      <div class="flex items-center gap-3">
+        <div id="custHeaderLogo" class="w-9 h-9 rounded-lg bg-orange-600 flex items-center justify-center font-bold overflow-hidden">DA</div>
+        <div>
+          <div class="font-bold text-sm sm:text-base">DIFERD ART — Portal Konsumen</div>
+          <div class="text-[11px] text-slate-400">Pelacakan Progres PO & Mockup Desain</div>
+        </div>
+      </div>
+      <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
+      </button>
+    </header>
+    <main id="customerPortalContent" class="max-w-4xl mx-auto p-4 sm:p-8"></main>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL (ADMIN & INVESTOR) ==================== -->
+  <div id="appShell" class="hidden min-h-screen flex">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden no-print"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-950 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 no-print">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5 overflow-hidden">
+          <div id="sidebarLogo" class="w-9 h-9 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center font-extrabold text-white shrink-0 overflow-hidden">DA</div>
+          <div class="min-w-0">
+            <div id="sidebarBrandName" class="font-bold text-sm text-white truncate">DIFERD ART</div>
+            <div id="sidebarRoleBadge" class="text-[10px] font-semibold uppercase tracking-wider text-orange-400">Administrator</div>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-1 rounded hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <nav id="sidebarNav" class="flex-1 overflow-y-auto p-3 space-y-0.5 text-xs"></nav>
+      <div class="p-3 border-t border-slate-800">
+        <button onclick="logout()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-red-600/90 text-slate-200 hover:text-white font-semibold text-xs flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Keluar Akun
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Topbar -->
+      <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-lg border border-slate-200 hover:bg-slate-100">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="pageTitle" class="font-bold text-base sm:text-lg text-slate-900 truncate">Dashboard</h2>
+            <p id="pageSubtitle" class="text-[11px] text-slate-500 hidden sm:block truncate">Ringkasan kinerja bisnis DIFERD ART</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="readonlyBanner" class="hidden px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase tracking-wide">Mode Read-Only</span>
+          <span id="topDateBadge" class="hidden sm:inline-block px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium"></span>
+        </div>
+      </header>
+
+      <!-- Dynamic Content -->
+      <main id="mainContent" class="flex-1 p-4 sm:p-6 overflow-x-hidden"></main>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
+  <script>
+    /*************************************************************************
+     * 1. STATE, KONFIGURASI & LOCALSTORAGE DATABASE
+     *************************************************************************/
+    const DB_KEY = 'DIFERD_ART_DB_V1';
+
+    const PRODUCTION_STAGES = [
+      'Order Masuk', 'Konsultasi', 'Pembuatan Desain', 'Persetujuan Mockup',
+      'Pembelian Bahan', 'Persiapan Produksi', 'Proses Sablon', 'Proses Jahit',
+      'Quality Control', 'Pengemasan', 'Pelunasan', 'Pengiriman/Pengambilan'
+    ];
+
+    const PURCHASE_CATEGORIES = [
+      'Kain', 'Kaos Polos', 'Tinta Sablon', 'Emulsi', 'Plastisol', 'Rubber',
+      'Benang', 'Perlengkapan Jahit', 'Kemasan', 'Peralatan', 'Operasional'
+    ];
+
+    const DEFAULT_DB = {
+      settings: {
+        companyName: 'DIFERD ART',
+        address: 'Jl. Industri Sablon Konveksi No. 12, Tangerang, Banten',
+        phone: '0812-3456-7890',
+        email: 'halo@diferdart.id',
+        bankInfo: 'BCA 1234567890 a/n DIFERD ART',
+        logoBase64: '',
+        adminPass: '200596',
+        investorPass: 'IN1234',
+        profitSplit: { company: 50, emergency: 30, investor: 20 }
+      },
+      sales: [
+        {
+          id: 'INV-20261219-001',
+          date: '2026-12-19',
+          customerName: 'Budi Santoso',
+          customerPhone: '081234567890',
+          customerAddress: 'Panongan, Tangerang',
+          items: [
+            {
+              name: 'Kaos Combed 30s Sablon Plastisol',
+              category: 'Kaos',
+              material: 'Cotton Combed 30s',
+              size: 'L',
+              color: 'Hitam',
+              qty: 50,
+              price: 65000,
+              designFee: 100000,
+              screenPrintFee: 250000,
+              sewingFee: 0,
+              extraFee: 0,
+              discount: 50000
+            }
+          ],
+          subtotal: 3550000,
+          dp: 2000000,
+          remaining: 1550000,
+          paymentMethod: 'Transfer',
+          paymentStatus: 'DP',
+          productionStatus: 'Proses Sablon',
+          deadline: '2026-12-26',
+          pic: 'Andi',
+          productionCost: 1850000,
+          notes: 'Sablon depan A3, belakang logo kecil.',
+          mockupId: 'MCK-001'
+        }
+      ],
+      purchases: [
+        {
+          id: 'PO-20261218-001',
+          date: '2026-12-18',
+          supplierName: 'CV Tekstil Jaya',
+          supplierPhone: '081398765432',
+          items: [
+            { name: 'Kaos Polos Combed 30s Hitam', category: 'Kaos Polos', material: 'Cotton Combed 30s', qty: 100, unit: 'pcs', price: 32000, discount: 0 },
+            { name: 'Tinta Plastisol Putih', category: 'Plastisol', material: 'Tinta', qty: 5, unit: 'kg', price: 110000, discount: 0 }
+          ],
+          shipping: 50000,
+          tax: 0,
+          total: 3800000,
+          paymentMethod: 'Transfer',
+          paymentStatus: 'Lunas',
+          dueDate: '2026-12-25',
+          notes: 'Restock bulanan'
+        }
+      ],
+      customers: [
+        { id: 'CUS-001', name: 'Budi Santoso', phone: '081234567890', address: 'Panongan, Tangerang', notes: 'Pelanggan tetap' }
+      ],
+      suppliers: [
+        { id: 'SUP-001', name: 'CV Tekstil Jaya', phone: '081398765432', address: 'Bandung', category: 'Kaos Polos' }
+      ],
+      inventory: [
+        { id: 'STK-001', name: 'Kaos Polos Combed 30s Hitam', category: 'Kaos Polos', unit: 'pcs', initial: 50, inQty: 100, outQty: 50, minStock: 30, lastPrice: 32000, supplier: 'CV Tekstil Jaya' },
+        { id: 'STK-002', name: 'Tinta Plastisol Putih', category: 'Plastisol', unit: 'kg', initial: 2, inQty: 5, outQty: 1, minStock: 2, lastPrice: 110000, supplier: 'CV Tekstil Jaya' }
+      ],
+      stockMovements: [
+        { date: '2026-12-18', item: 'Kaos Polos Combed 30s Hitam', type: 'MASUK', qty: 100, ref: 'PO-20261218-001' },
+        { date: '2026-12-19', item: 'Kaos Polos Combed 30s Hitam', type: 'KELUAR', qty: 50, ref: 'INV-20261219-001' }
+      ],
+      mockups: [
+        {
+          id: 'MCK-001',
+          invoiceId: 'INV-20261219-001',
+          title: 'Mockup Kaos Combed 30s - Budi Santoso',
+          frontImage: '',
+          backImage: '',
+          widthPct: 80,
+          heightPx: 320,
+          zoom: 100,
+          align: 'center',
+          printSizeNote: 'Depan: A3 (29x42cm), Belakang: Logo 8x8cm',
+          customText: '',
+          status: 'Disetujui',
+          revisionNote: 'Silakan upload file mockup dari komputer untuk konfirmasi.',
+          updatedAt: '2026-12-19'
+        }
+      ],
+      employees: [
+        { id: 'EMP-001', name: 'Andi', role: 'Sablon', phone: '081211112222', pieceRate: 5000 },
+        { id: 'EMP-002', name: 'Rina', role: 'Jahit & Packing', phone: '081233334444', pieceRate: 4000 }
+      ],
+      payroll: [],
+      advances: [],
+      expenses: [
+        { id: 'EXP-001', date: '2026-12-18', category: 'Listrik & Internet', desc: 'Tagihan bulanan workshop', amount: 350000, method: 'Transfer' }
+      ],
+      emergencyFundLogs: [],
+      investors: [
+        { id: 'IVT-001', name: 'Investor Utama', phone: '081199998888', principal: 25000000, joinDate: '2026-01-01', sharePercent: 100 }
+      ],
+      investorDistributions: [],
+      auditLogs: [
+        { time: '2026-12-19 08:00', role: 'SYSTEM', action: 'Inisialisasi database DIFERD ART Management System' }
+      ]
+    };
+
+    let db = loadDB();
+    let currentRole = null; // 'admin' | 'investor' | 'customer'
+    let currentPage = 'dashboard';
+    let dashboardPeriod = 'bulanan';
+    let chartInstances = {};
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (!raw) return structuredClone(DEFAULT_DB);
+        const parsed = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_DB), ...parsed, settings: { ...DEFAULT_DB.settings, ...(parsed.settings || {}) } };
+      } catch (e) {
+        return structuredClone(DEFAULT_DB);
+      }
+    }
+    function saveDB() {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+    }
+    function addAudit(action) {
+      db.auditLogs.unshift({
+        time: new Date().toLocaleString('id-ID'),
+        role: (currentRole || 'SYSTEM').toUpperCase(),
+        action
+      });
+      if (db.auditLogs.length > 150) db.auditLogs.pop();
+      saveDB();
+    }
+
+    function isAdmin() { return currentRole === 'admin'; }
+    function isInvestor() { return currentRole === 'investor'; }
+
+    function formatIDR(num) {
+      const n = Number(num) || 0;
+      return 'Rp ' + n.toLocaleString('id-ID');
+    }
+    function todayISO() {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    }
+    function genDocNumber(prefix, list) {
+      const d = todayISO().replace(/-/g, '');
+      const base = `${prefix}-${d}-`;
+      const existing = list.filter(x => x.id && x.id.startsWith(base)).length;
+      return base + String(existing + 1).padStart(3, '0');
+    }
+
+    function showToast(msg, type = 'success') {
+      const c = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-red-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
+      el.className = `${bg} text-white px-4 py-3 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2 border border-white/10 transition-all`;
+      el.innerHTML = `<span>${msg}</span>`;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function openModal(title, bodyHtml, headerActionsHtml = '', maxWidthClass = 'max-w-4xl') {
+      const box = document.getElementById('modalBox');
+      box.className = `bg-white rounded-2xl shadow-2xl w-full ${maxWidthClass} max-h-[92vh] flex flex-col overflow-hidden`;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalHeaderActions').innerHTML = headerActionsHtml;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeModal() {
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    function applyBrandLogo() {
+      const logo = db.settings.logoBase64;
+      const name = db.settings.companyName || 'DIFERD ART';
+      const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'DA';
+      const els = ['loginLogoWrap', 'sidebarLogo', 'custHeaderLogo'];
+      els.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (logo) el.innerHTML = `<img src="${logo}" alt="Logo" class="w-full h-full object-cover bg-white" />`;
+        else el.innerHTML = initials;
+      });
+      const sbName = document.getElementById('sidebarBrandName');
+      if (sbName) sbName.textContent = name;
+    }
+
+    /*************************************************************************
+     * 2. SISTEM LOGIN 3 PORTAL
+     *************************************************************************/
+    function switchLoginTab(tab) {
+      document.getElementById('loginError').classList.add('hidden');
+      ['admin', 'investor', 'customer'].forEach(t => {
+        const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+        const frm = document.getElementById('formLogin' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+          btn.className = 'py-2 px-2 rounded-lg text-xs font-semibold transition bg-slate-900 text-white shadow';
+          frm.classList.remove('hidden');
+        } else {
+          btn.className = 'py-2 px-2 rounded-lg text-xs font-semibold transition text-slate-600 hover:bg-white';
+          frm.classList.add('hidden');
+        }
+      });
+    }
+
+    function showLoginError(msg) {
+      const el = document.getElementById('loginError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function handleLoginAdmin(e) {
+      e.preventDefault();
+      const val = document.getElementById('adminPasswordInput').value;
+      if (val === db.settings.adminPass) {
+        currentRole = 'admin';
+        addAudit('Login sebagai Admin Perusahaan');
+        enterAppShell();
+      } else {
+        showLoginError('Sandi Perusahaan tidak valid.');
+      }
+    }
+
+    function handleLoginInvestor(e) {
+      e.preventDefault();
+      const val = document.getElementById('investorPasswordInput').value;
+      if (val === db.settings.investorPass) {
+        currentRole = 'investor';
+        addAudit('Login sebagai Investor (Read-Only)');
+        enterAppShell();
+      } else {
+        showLoginError('Sandi Investor tidak valid.');
+      }
+    }
+
+    function handleLoginCustomer(e) {
+      e.preventDefault();
+      const inv = document.getElementById('custInvoiceInput').value.trim().toUpperCase();
+      const phone = document.getElementById('custPhoneInput').value.replace(/\D/g, '');
+      const sale = db.sales.find(s => s.id.toUpperCase() === inv && s.customerPhone.replace(/\D/g, '') === phone);
+      if (!sale) {
+        showLoginError('Data pesanan tidak ditemukan. Periksa Nomor Invoice & No HP/WA.');
+        return;
+      }
+      currentRole = 'customer';
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('customerPortal').classList.remove('hidden');
+      renderCustomerPortal(sale);
+    }
+
+    function enterAppShell() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('customerPortal').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('sidebarRoleBadge').textContent = isAdmin() ? 'Administrator' : 'Investor (Read-Only)';
+      document.getElementById('readonlyBanner').classList.toggle('hidden', isAdmin());
+      document.getElementById('topDateBadge').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      buildSidebar();
+      navigate('dashboard');
+      applyBrandLogo();
+    }
+
+    function logout() {
+      currentRole = null;
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('customerPortal').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('investorPasswordInput').value = '';
+      document.getElementById('loginError').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarBackdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    /*************************************************************************
+     * 3. SIDEBAR 18 MENU
+     *************************************************************************/
+    const MENU_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', investor: true },
+      { id: 'sales', label: 'Kasir / Penjualan', icon: 'shopping-cart', investor: false },
+      { id: 'purchases', label: 'Pembelian', icon: 'package-plus', investor: false },
+      { id: 'invoices', label: 'Invoice', icon: 'file-text', investor: true },
+      { id: 'customers', label: 'Konsumen', icon: 'users', investor: false },
+      { id: 'suppliers', label: 'Supplier', icon: 'truck', investor: false },
+      { id: 'mockups', label: 'Mockup Desain', icon: 'palette', investor: true },
+      { id: 'orders', label: 'Order Produksi', icon: 'clipboard-list', investor: true },
+      { id: 'inventory', label: 'Inventory / Stok', icon: 'boxes', investor: true },
+      { id: 'employees', label: 'Karyawan', icon: 'user-check', investor: false },
+      { id: 'payroll', label: 'Gaji Borongan', icon: 'wallet', investor: false },
+      { id: 'advances', label: 'Kasbon', icon: 'hand-coins', investor: false },
+      { id: 'finance', label: 'Keuangan', icon: 'bar-chart-3', investor: true },
+      { id: 'profit', label: 'Pembagian Keuntungan', icon: 'pie-chart', investor: true },
+      { id: 'emergency', label: 'Dana Darurat', icon: 'shield-alert', investor: true },
+      { id: 'investors', label: 'Investor', icon: 'trending-up', investor: true },
+      { id: 'reports', label: 'Laporan & Export', icon: 'download', investor: true },
+      { id: 'settings', label: 'Pengaturan', icon: 'settings', investor: false },
+    ];
+
+    function buildSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      nav.innerHTML = MENU_ITEMS
+        .filter(m => isAdmin() || m.investor)
+        .map((m, idx) => `
+          <button onclick="navigate('${m.id}')" data-nav="${m.id}"
+            class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i data-lucide="${m.icon}" class="w-4 h-4 shrink-0"></i>
+            <span class="truncate">${m.label}</span>
+          </button>
+        `).join('');
+      lucide.createIcons();
+    }
+
+    function navigate(pageId) {
+      if (isInvestor() && !MENU_ITEMS.find(m => m.id === pageId)?.investor) {
+        showToast('Akses dibatasi untuk Investor.', 'warning');
+        return;
+      }
+      currentPage = pageId;
+      toggleSidebar(false);
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.nav === pageId) {
+          btn.className = 'nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left font-semibold transition bg-gradient-to-r from-orange-600 to-red-600 text-white shadow';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white';
+        }
+      });
+      const menuObj = MENU_ITEMS.find(m => m.id === pageId);
+      document.getElementById('pageTitle').textContent = menuObj?.label || 'Dashboard';
+      destroyCharts();
+      renderPage(pageId);
+      lucide.createIcons();
+    }
+
+    function destroyCharts() {
+      Object.values(chartInstances).forEach(ch => ch && ch.destroy && ch.destroy());
+      chartInstances = {};
+    }
+
+    /*************************************************************************
+     * 4. PERHITUNGAN KEUANGAN GLOBAL
+     *************************************************************************/
+    function computeFinancials() {
+      const today = todayISO();
+      const monthPrefix = today.slice(0, 7);
+
+      const omzetToday = db.sales.filter(s => s.date === today).reduce((a, b) => a + (b.subtotal || 0), 0);
+      const omzetMonth = db.sales.filter(s => (s.date || '').startsWith(monthPrefix)).reduce((a, b) => a + (b.subtotal || 0), 0);
+      const totalSales = db.sales.reduce((a, b) => a + (b.subtotal || 0), 0);
+      const totalReceived = db.sales.reduce((a, b) => a + (b.paymentStatus === 'Lunas' ? (b.subtotal || 0) : (b.dp || 0)), 0);
+      const receivables = db.sales.reduce((a, b) => a + (b.paymentStatus === 'Lunas' ? 0 : Math.max(0, (b.subtotal || 0) - (b.dp || 0))), 0);
+
+      const totalPurchases = db.purchases.reduce((a, b) => a + (b.total || 0), 0);
+      const payables = db.purchases.filter(p => p.paymentStatus !== 'Lunas').reduce((a, b) => a + (b.total || 0), 0);
+      const totalOpEx = db.expenses.reduce((a, b) => a + (b.amount || 0), 0);
+      const totalPayroll = db.payroll.reduce((a, b) => a + (b.netWage || 0), 0);
+
+      const totalCost = totalPurchases + totalOpEx + totalPayroll;
+      const netProfit = Math.max(0, totalSales - totalCost);
+      const rawProfit = totalSales - totalCost;
+
+      const split = db.settings.profitSplit || { company: 50, emergency: 30, investor: 20 };
+      const companyShare = Math.round(netProfit * (split.company / 100));
+      const emergencyUsed = db.emergencyFundLogs.filter(x => x.type === 'OUT').reduce((a, b) => a + (b.amount || 0), 0);
+      const emergencyAdded = db.emergencyFundLogs.filter(x => x.type === 'IN').reduce((a, b) => a + (b.amount || 0), 0);
+      const emergencyShare = Math.round(netProfit * (split.emergency / 100)) + emergencyAdded - emergencyUsed;
+      const investorShare = Math.round(netProfit * (split.investor / 100));
+
+      const cashIn = db.sales.filter(s => s.paymentMethod === 'Cash').reduce((a, b) => a + (b.paymentStatus === 'Lunas' ? b.subtotal : b.dp), 0);
+      const bankIn = totalReceived - cashIn;
+      const cashBalance = Math.max(0, cashIn - db.expenses.filter(e => e.method === 'Cash').reduce((a, b) => a + b.amount, 0));
+      const bankBalance = bankIn - db.purchases.filter(p => p.paymentStatus === 'Lunas').reduce((a, b) => a + b.total, 0) - db.expenses.filter(e => e.method !== 'Cash').reduce((a, b) => a + b.amount, 0) - totalPayroll;
+
+      const activeOrders = db.sales.filter(s => s.productionStatus !== 'Pengiriman/Pengambilan').length;
+      const completedOrders = db.sales.filter(s => s.productionStatus === 'Pengiriman/Pengambilan').length;
+
+      return {
+        omzetToday, omzetMonth, totalSales, totalReceived, receivables,
+        totalPurchases, payables, totalOpEx, totalPayroll, totalCost,
+        netProfit, rawProfit, companyShare, emergencyShare, investorShare,
+        cashBalance, bankBalance, activeOrders, completedOrders, split
+      };
+    }
+
+    function renderPage(pageId) {
+      const el = document.getElementById('mainContent');
+      switch (pageId) {
+        case 'dashboard': renderDashboard(el); break;
+        case 'sales': renderSales(el); break;
+        case 'purchases': renderPurchases(el); break;
+        case 'invoices': renderInvoices(el); break;
+        case 'customers': renderCustomers(el); break;
+        case 'suppliers': renderSuppliers(el); break;
+        case 'mockups': renderMockups(el); break;
+        case 'orders': renderOrders(el); break;
+        case 'inventory': renderInventory(el); break;
+        case 'employees': renderEmployees(el); break;
+        case 'payroll': renderPayroll(el); break;
+        case 'advances': renderAdvances(el); break;
+        case 'finance': renderFinance(el); break;
+        case 'profit': renderProfit(el); break;
+        case 'emergency': renderEmergency(el); break;
+        case 'investors': renderInvestors(el); break;
+        case 'reports': renderReports(el); break;
+        case 'settings': renderSettings(el); break;
+        default: renderDashboard(el);
+      }
+    }
+
+    /*************************************************************************
+     * 5. MENU 1: DASHBOARD & GRAFIK
+     *************************************************************************/
+    function renderDashboard(el) {
+      const f = computeFinancials();
+      const kpis = [
+        { label: 'Omzet Hari Ini', val: formatIDR(f.omzetToday), color: 'text-orange-600' },
+        { label: 'Omzet Bulan Ini', val: formatIDR(f.omzetMonth), color: 'text-slate-900' },
+        { label: 'Total Penjualan', val: formatIDR(f.totalSales), color: 'text-slate-900' },
+        { label: 'Total Pembelian', val: formatIDR(f.totalPurchases), color: 'text-slate-900', hideInvestor: true },
+        { label: 'Pengeluaran Operasional', val: formatIDR(f.totalOpEx), color: 'text-red-600' },
+        { label: 'Laba Bersih', val: formatIDR(f.rawProfit), color: f.rawProfit >= 0 ? 'text-emerald-600' : 'text-red-600' },
+        { label: 'Saldo Kas', val: formatIDR(f.cashBalance), color: 'text-slate-900' },
+        { label: 'Saldo Bank', val: formatIDR(f.bankBalance), color: 'text-slate-900' },
+        { label: 'Piutang Konsumen', val: formatIDR(f.receivables), color: 'text-amber-600' },
+        { label: 'Utang Supplier', val: formatIDR(f.payables), color: 'text-red-600', hideInvestor: true },
+        { label: 'Order Aktif', val: `${f.activeOrders} PO`, color: 'text-orange-600' },
+        { label: 'Order Selesai', val: `${f.completedOrders} PO`, color: 'text-emerald-600' },
+        { label: 'Dana Darurat', val: formatIDR(f.emergencyShare), color: 'text-slate-900' },
+        { label: 'Hak Investor', val: formatIDR(f.investorShare), color: 'text-orange-600' },
+      ].filter(k => isAdmin() || !k.hideInvestor);
+
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-500">Filter Periode</h3>
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              ${['harian', 'mingguan', 'bulanan', 'kuartalan', 'tahunan'].map(p => `
+                <button onclick="dashboardPeriod='${p}';renderDashboard(document.getElementById('mainContent'));lucide.createIcons();"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition ${dashboardPeriod === p ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">
+                  ${p}
+                </button>`).join('')}
+            </div>
+          </div>
+          ${isAdmin() ? `<div class="flex gap-2">
+            <button onclick="navigate('sales')" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"><i data-lucide="plus" class="w-4 h-4"></i> Input Jual</button>
+            <button onclick="navigate('purchases')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5"><i data-lucide="package-plus" class="w-4 h-4"></i> Input Beli</button>
+          </div>` : ''}
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 mb-6">
+          ${kpis.map(k => `
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+              <div class="text-[11px] font-medium text-slate-500 mb-1">${k.label}</div>
+              <div class="text-sm sm:text-base font-extrabold ${k.color} truncate">${k.val}</div>
+            </div>`).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-sm mb-3">Pemasukan vs Pengeluaran (${dashboardPeriod})</h4>
+            <div class="h-64"><canvas id="chartCashflow"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-sm mb-3">Pembagian Keuntungan (${f.split.company}:${f.split.emergency}:${f.split.investor})</h4>
+            <div class="h-64 flex items-center justify-center"><canvas id="chartProfitSplit"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-sm mb-3">Perkembangan Omzet & Laba Bersih</h4>
+            <div class="h-60"><canvas id="chartTrend"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-sm mb-3">Order Produksi Terbaru</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th class="p-2.5">Invoice</th><th class="p-2.5">Konsumen</th><th class="p-2.5">Status</th><th class="p-2.5 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${db.sales.slice(0, 5).map(s => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-2.5 font-semibold">${s.id}</td>
+                      <td class="p-2.5">${s.customerName}</td>
+                      <td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-semibold text-[10px]">${s.productionStatus}</span></td>
+                      <td class="p-2.5 text-right font-semibold">${formatIDR(s.subtotal)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Chart 1: Cashflow
+      chartInstances.cf = new Chart(document.getElementById('chartCashflow'), {
+        type: 'bar',
+        data: {
+          labels: ['Penjualan', 'Pembelian', 'Operasional', 'Gaji Borongan'],
+          datasets: [{
+            label: 'Rupiah',
+            data: [f.totalSales, f.totalPurchases, f.totalOpEx, f.totalPayroll],
+            backgroundColor: ['#ea580c', '#0f172a', '#dc2626', '#64748b'],
+            borderRadius: 8
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      // Chart 2: Profit Split
+      chartInstances.ps = new Chart(document.getElementById('chartProfitSplit'), {
+        type: 'doughnut',
+        data: {
+          labels: [`Perusahaan (${f.split.company}%)`, `Dana Darurat (${f.split.emergency}%)`, `Investor (${f.split.investor}%)`],
+          datasets: [{
+            data: [f.companyShare || 50, f.emergencyShare || 30, f.investorShare || 20],
+            backgroundColor: ['#0f172a', '#ea580c', '#dc2626']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      // Chart 3: Trend
+      const labels = db.sales.slice(0, 8).reverse().map(s => s.date);
+      const dataSales = db.sales.slice(0, 8).reverse().map(s => s.subtotal);
+      chartInstances.tr = new Chart(document.getElementById('chartTrend'), {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : [todayISO()],
+          datasets: [{
+            label: 'Omzet',
+            data: dataSales.length ? dataSales : [0],
+            borderColor: '#ea580c',
+            backgroundColor: 'rgba(234,88,12,0.12)',
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    /*************************************************************************
+     * 6. MENU 2: KASIR / PENJUALAN (+ PRODUK)
+     *************************************************************************/
+    let saleDraftItems = [];
+    function newSaleItem() {
+      return { name: '', category: 'Kaos', material: 'Cotton Combed 30s', size: 'L', color: 'Hitam', qty: 1, price: 0, designFee: 0, screenPrintFee: 0, sewingFee: 0, extraFee: 0, discount: 0 };
+    }
+
+    function renderSales(el) {
+      if (!saleDraftItems.length) saleDraftItems = [newSaleItem()];
+      const nextId = genDocNumber('INV', db.sales);
+      el.innerHTML = `
+        <form onsubmit="saveSaleTransaction(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+            <div>
+              <h3 class="font-bold text-base">Input Transaksi Penjualan (Kasir)</h3>
+              <p class="text-xs text-slate-500">Otomatis membuat Invoice, mengurangi stok, dan masuk Order Produksi.</p>
+            </div>
+            <span class="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-mono font-bold">${nextId}</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div><label class="text-[11px] font-semibold text-slate-600">Tanggal</label><input id="saleDate" type="date" value="${todayISO()}" required class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Nama Konsumen *</label><input id="saleCustName" type="text" required placeholder="Nama lengkap" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">No. WhatsApp *</label><input id="saleCustPhone" type="text" required placeholder="08..." class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Alamat</label><input id="saleCustAddr" type="text" placeholder="Kota / Alamat" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+          </div>
+
+          <!-- Dynamic Items -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-bold text-xs uppercase tracking-wider text-slate-600">Daftar Produk & Jasa</h4>
+              <button type="button" onclick="addSaleItemRow()" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> + Produk
+              </button>
+            </div>
+            <div id="saleItemsContainer" class="space-y-3"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t pt-4">
+            <div><label class="text-[11px] font-semibold text-slate-600">Uang Muka (DP)</label><input id="saleDP" type="number" min="0" value="0" oninput="recalcSaleTotal()" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Metode Bayar</label>
+              <select id="saleMethod" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs">
+                <option>Cash</option><option>Transfer</option><option>QRIS</option>
+              </select>
+            </div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Status Produksi</label>
+              <select id="saleProdStatus" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs">
+                ${PRODUCTION_STAGES.map(st => `<option>${st}</option>`).join('')}
+              </select>
+            </div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Deadline</label><input id="saleDeadline" type="date" value="${todayISO()}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+          </div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Catatan Pesanan</label><textarea id="saleNotes" rows="2" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" placeholder="Catatan desain, ukuran, pengiriman..."></textarea></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white rounded-2xl p-4">
+            <div class="flex flex-wrap gap-6 text-xs">
+              <div><div class="text-slate-400">Total Harga</div><div id="saleGrandTotal" class="text-lg font-extrabold text-orange-400">Rp 0</div></div>
+              <div><div class="text-slate-400">Sisa Tagihan</div><div id="saleRemaining" class="text-lg font-extrabold">Rp 0</div></div>
+            </div>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 font-bold text-xs shadow-lg">
+              Simpan Transaksi & Buat Invoice
+            </button>
+          </div>
+        </form>
+      `;
+      renderSaleItemRows();
+    }
+
+    function addSaleItemRow() { saleDraftItems.push(newSaleItem()); renderSaleItemRows(); }
+    function removeSaleItemRow(idx) {
+      if (saleDraftItems.length <= 1) return;
+      saleDraftItems.splice(idx, 1);
+      renderSaleItemRows();
+    }
+    function updateSaleItem(idx, key, val) {
+      saleDraftItems[idx][key] = ['qty', 'price', 'designFee', 'screenPrintFee', 'sewingFee', 'extraFee', 'discount'].includes(key) ? (Number(val) || 0) : val;
+      recalcSaleTotal();
+    }
+    function renderSaleItemRows() {
+      const c = document.getElementById('saleItemsContainer');
+      if (!c) return;
+      c.innerHTML = saleDraftItems.map((it, idx) => `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-700">Item #${idx + 1}</span>
+            ${saleDraftItems.length > 1 ? `<button type="button" onclick="removeSaleItemRow(${idx})" class="text-red-600 text-[11px] font-semibold hover:underline">Hapus</button>` : ''}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 text-xs">
+            <input type="text" placeholder="Nama Produk *" required value="${it.name}" onchange="updateSaleItem(${idx},'name',this.value)" class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+            <input type="text" placeholder="Kategori" value="${it.category}" onchange="updateSaleItem(${idx},'category',this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+            <input type="text" placeholder="Bahan" value="${it.material}" onchange="updateSaleItem(${idx},'material',this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+            <input type="text" placeholder="Ukuran" value="${it.size}" onchange="updateSaleItem(${idx},'size',this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+            <input type="text" placeholder="Warna" value="${it.color}" onchange="updateSaleItem(${idx},'color',this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
+            <div><span class="text-[10px] text-slate-500">Qty</span><input type="number" min="1" value="${it.qty}" oninput="updateSaleItem(${idx},'qty',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+            <div><span class="text-[10px] text-slate-500">Harga Satuan</span><input type="number" min="0" value="${it.price}" oninput="updateSaleItem(${idx},'price',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+            <div><span class="text-[10px] text-slate-500">Biaya Desain</span><input type="number" min="0" value="${it.designFee}" oninput="updateSaleItem(${idx},'designFee',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+            <div><span class="text-[10px] text-slate-500">Biaya Sablon</span><input type="number" min="0" value="${it.screenPrintFee}" oninput="updateSaleItem(${idx},'screenPrintFee',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+            <div><span class="text-[10px] text-slate-500">Biaya Jahit</span><input type="number" min="0" value="${it.sewingFee}" oninput="updateSaleItem(${idx},'sewingFee',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+            <div><span class="text-[10px] text-slate-500">Tambahan</span><input type="number" min="0" value="${it.extraFee}" oninput="updateSaleItem(${idx},'extraFee',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+            <div><span class="text-[10px] text-slate-500">Diskon</span><input type="number" min="0" value="${it.discount}" oninput="updateSaleItem(${idx},'discount',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+          </div>
+        </div>
+      `).join('');
+      recalcSaleTotal();
+    }
+
+    function calcSaleSubtotal(items) {
+      return items.reduce((sum, it) => sum + (it.qty * it.price) + it.designFee + it.screenPrintFee + it.sewingFee + it.extraFee - it.discount, 0);
+    }
+    function recalcSaleTotal() {
+      const sub = calcSaleSubtotal(saleDraftItems);
+      const dp = Number(document.getElementById('saleDP')?.value) || 0;
+      const rem = Math.max(0, sub - dp);
+      if (document.getElementById('saleGrandTotal')) document.getElementById('saleGrandTotal').textContent = formatIDR(sub);
+      if (document.getElementById('saleRemaining')) document.getElementById('saleRemaining').textContent = formatIDR(rem);
+    }
+
+    function saveSaleTransaction(e) {
+      e.preventDefault();
+      const id = genDocNumber('INV', db.sales);
+      const subtotal = calcSaleSubtotal(saleDraftItems);
+      const dp = Number(document.getElementById('saleDP').value) || 0;
+      const remaining = Math.max(0, subtotal - dp);
+      const customerName = document.getElementById('saleCustName').value.trim();
+      const customerPhone = document.getElementById('saleCustPhone').value.trim();
+      const customerAddress = document.getElementById('saleCustAddr').value.trim();
+
+      const sale = {
+        id,
+        date: document.getElementById('saleDate').value,
+        customerName, customerPhone, customerAddress,
+        items: structuredClone(saleDraftItems),
+        subtotal, dp, remaining,
+        paymentMethod: document.getElementById('saleMethod').value,
+        paymentStatus: remaining <= 0 ? 'Lunas' : (dp > 0 ? 'DP' : 'Belum Lunas'),
+        productionStatus: document.getElementById('saleProdStatus').value,
+        deadline: document.getElementById('saleDeadline').value,
+        pic: db.employees[0]?.name || 'Admin',
+        productionCost: 0,
+        notes: document.getElementById('saleNotes').value.trim(),
+        mockupId: ''
+      };
+      db.sales.unshift(sale);
+
+      // Sync customer
+      if (!db.customers.some(c => c.phone === customerPhone)) {
+        db.customers.unshift({ id: 'CUS-' + Date.now().toString().slice(-4), name: customerName, phone: customerPhone, address: customerAddress, notes: '' });
+      }
+      // Auto reduce inventory if name matches
+      sale.items.forEach(it => {
+        const inv = db.inventory.find(s => it.name && s.name.toLowerCase().includes(it.name.toLowerCase()));
+        if (inv) {
+          inv.outQty += it.qty;
+          db.stockMovements.unshift({ date: sale.date, item: inv.name, type: 'KELUAR', qty: it.qty, ref: id });
+        }
+      });
+
+      addAudit(`Input Penjualan ${id} — ${customerName} (${formatIDR(subtotal)})`);
+      saleDraftItems = [newSaleItem()];
+      showToast(`Transaksi ${id} berhasil disimpan!`);
+      navigate('invoices');
+    }
+
+    /*************************************************************************
+     * 7. MENU 3: PEMBELIAN (+ PRODUK)
+     *************************************************************************/
+    let purchaseDraftItems = [];
+    function newPurchaseItem() {
+      return { name: '', category: 'Kaos Polos', material: '', qty: 1, unit: 'pcs', price: 0, discount: 0 };
+    }
+
+    function renderPurchases(el) {
+      if (!purchaseDraftItems.length) purchaseDraftItems = [newPurchaseItem()];
+      const nextId = genDocNumber('PO', db.purchases);
+      el.innerHTML = `
+        <form onsubmit="savePurchaseTransaction(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+            <div>
+              <h3 class="font-bold text-base">Input Pembelian Bahan & Perlengkapan</h3>
+              <p class="text-xs text-slate-500">Otomatis menambah stok inventory & membuat Invoice Pembelian.</p>
+            </div>
+            <span class="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-mono font-bold">${nextId}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="text-[11px] font-semibold text-slate-600">Tanggal</label><input id="purDate" type="date" value="${todayISO()}" required class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Nama Supplier *</label><input id="purSupName" type="text" required placeholder="CV / Toko Supplier" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Kontak Supplier</label><input id="purSupPhone" type="text" placeholder="08..." class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-bold text-xs uppercase tracking-wider text-slate-600">Daftar Barang</h4>
+              <button type="button" onclick="addPurchaseItemRow()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> + Produk
+              </button>
+            </div>
+            <div id="purchaseItemsContainer" class="space-y-3"></div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 border-t pt-4">
+            <div><label class="text-[11px] font-semibold text-slate-600">Ongkir</label><input id="purShipping" type="number" min="0" value="0" oninput="recalcPurchaseTotal()" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Pajak</label><input id="purTax" type="number" min="0" value="0" oninput="recalcPurchaseTotal()" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Metode Bayar</label>
+              <select id="purMethod" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Transfer</option><option>Cash</option><option>QRIS</option></select>
+            </div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Status</label>
+              <select id="purStatus" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Lunas</option><option>Utang / Tempo</option></select>
+            </div>
+            <div><label class="text-[11px] font-semibold text-slate-600">Jatuh Tempo</label><input id="purDue" type="date" value="${todayISO()}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white rounded-2xl p-4">
+            <div><div class="text-xs text-slate-400">Total Pembelian</div><div id="purGrandTotal" class="text-lg font-extrabold text-orange-400">Rp 0</div></div>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 font-bold text-xs shadow-lg">Simpan Pembelian & Tambah Stok</button>
+          </div>
+        </form>
+      `;
+      renderPurchaseItemRows();
+    }
+
+    function addPurchaseItemRow() { purchaseDraftItems.push(newPurchaseItem()); renderPurchaseItemRows(); }
+    function removePurchaseItemRow(i) { if (purchaseDraftItems.length <= 1) return; purchaseDraftItems.splice(i, 1); renderPurchaseItemRows(); }
+    function updatePurchaseItem(i, k, v) {
+      purchaseDraftItems[i][k] = ['qty', 'price', 'discount'].includes(k) ? (Number(v) || 0) : v;
+      recalcPurchaseTotal();
+    }
+    function renderPurchaseItemRows() {
+      const c = document.getElementById('purchaseItemsContainer');
+      if (!c) return;
+      c.innerHTML = purchaseDraftItems.map((it, i) => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs items-end">
+          <div class="col-span-2"><span class="text-[10px] text-slate-500">Nama Barang *</span><input type="text" required value="${it.name}" onchange="updatePurchaseItem(${i},'name',this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+          <div><span class="text-[10px] text-slate-500">Kategori</span>
+            <select onchange="updatePurchaseItem(${i},'category',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white">
+              ${PURCHASE_CATEGORIES.map(cat => `<option ${it.category === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+            </select>
+          </div>
+          <div><span class="text-[10px] text-slate-500">Qty & Satuan</span>
+            <div class="flex gap-1">
+              <input type="number" min="1" value="${it.qty}" oninput="updatePurchaseItem(${i},'qty',this.value)" class="w-14 px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              <select onchange="updatePurchaseItem(${i},'unit',this.value)" class="flex-1 px-1 py-1.5 rounded-lg border border-slate-300 bg-white">
+                ${['pcs', 'meter', 'kg', 'roll', 'lusin'].map(u => `<option ${it.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div><span class="text-[10px] text-slate-500">Harga Satuan</span><input type="number" min="0" value="${it.price}" oninput="updatePurchaseItem(${i},'price',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+          <div class="flex gap-1 items-center">
+            <div class="flex-1"><span class="text-[10px] text-slate-500">Diskon</span><input type="number" min="0" value="${it.discount}" oninput="updatePurchaseItem(${i},'discount',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></div>
+            ${purchaseDraftItems.length > 1 ? `<button type="button" onclick="removePurchaseItemRow(${i})" class="mt-4 text-red-600 font-bold px-1.5">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+      recalcPurchaseTotal();
+    }
+    function recalcPurchaseTotal() {
+      const sub = purchaseDraftItems.reduce((a, it) => a + (it.qty * it.price) - it.discount, 0);
+      const ship = Number(document.getElementById('purShipping')?.value) || 0;
+      const tax = Number(document.getElementById('purTax')?.value) || 0;
+      const el = document.getElementById('purGrandTotal');
+      if (el) el.textContent = formatIDR(sub + ship + tax);
+    }
+    function savePurchaseTransaction(e) {
+      e.preventDefault();
+      const id = genDocNumber('PO', db.purchases);
+      const sub = purchaseDraftItems.reduce((a, it) => a + (it.qty * it.price) - it.discount, 0);
+      const shipping = Number(document.getElementById('purShipping').value) || 0;
+      const tax = Number(document.getElementById('purTax').value) || 0;
+      const supName = document.getElementById('purSupName').value.trim();
+      const supPhone = document.getElementById('purSupPhone').value.trim();
+      const pur = {
+        id,
+        date: document.getElementById('purDate').value,
+        supplierName: supName,
+        supplierPhone: supPhone,
+        items: structuredClone(purchaseDraftItems),
+        shipping, tax, total: sub + shipping + tax,
+        paymentMethod: document.getElementById('purMethod').value,
+        paymentStatus: document.getElementById('purStatus').value,
+        dueDate: document.getElementById('purDue').value,
+        notes: ''
+      };
+      db.purchases.unshift(pur);
+      if (!db.suppliers.some(s => s.name.toLowerCase() === supName.toLowerCase())) {
+        db.suppliers.unshift({ id: 'SUP-' + Date.now().toString().slice(-4), name: supName, phone: supPhone, address: '', category: pur.items[0]?.category || 'Umum' });
+      }
+      // Auto add stock
+      pur.items.forEach(it => {
+        const existing = db.inventory.find(s => s.name.toLowerCase() === it.name.toLowerCase());
+        if (existing) {
+          existing.inQty += it.qty;
+          existing.lastPrice = it.price;
+        } else {
+          db.inventory.push({
+            id: 'STK-' + Date.now().toString().slice(-4),
+            name: it.name, category: it.category, unit: it.unit,
+            initial: 0, inQty: it.qty, outQty: 0, minStock: 10,
+            lastPrice: it.price, supplier: supName
+          });
+        }
+        db.stockMovements.unshift({ date: pur.date, item: it.name, type: 'MASUK', qty: it.qty, ref: id });
+      });
+      addAudit(`Input Pembelian ${id} — ${supName} (${formatIDR(pur.total)})`);
+      purchaseDraftItems = [newPurchaseItem()];
+      showToast(`Pembelian ${id} tersimpan & stok otomatis bertambah!`);
+      navigate('invoices');
+    }
+
+    /*************************************************************************
+     * 8. MENU 4: INVOICE (A4 PREVIEW, PRINT, PDF, EDIT, HAPUS)
+     *************************************************************************/
+    let invoiceTab = 'sales';
+    function renderInvoices(el) {
+      if (isInvestor()) invoiceTab = 'sales';
+      const rows = invoiceTab === 'sales' ? db.sales : db.purchases;
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex gap-2">
+            <button onclick="invoiceTab='sales';renderInvoices(document.getElementById('mainContent'));lucide.createIcons();"
+              class="px-4 py-2 rounded-xl text-xs font-bold ${invoiceTab === 'sales' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}">Invoice Penjualan (${db.sales.length})</button>
+            ${isAdmin() ? `<button onclick="invoiceTab='purchases';renderInvoices(document.getElementById('mainContent'));lucide.createIcons();"
+              class="px-4 py-2 rounded-xl text-xs font-bold ${invoiceTab === 'purchases' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}">Invoice Pembelian (${db.purchases.length})</button>` : ''}
+          </div>
+          <button onclick="openProfitSplitA4()" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="printer" class="w-4 h-4"></i> Cetak A4 Bagi Hasil
+          </button>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3">Nomor</th><th class="p-3">Tanggal</th>
+                <th class="p-3">${invoiceTab === 'sales' ? 'Konsumen' : 'Supplier'}</th>
+                <th class="p-3 text-right">Total</th><th class="p-3">Status</th><th class="p-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(r => `
+                <tr class="hover:bg-slate-50">
+                  <td class="p-3 font-mono font-bold">${r.id}</td>
+                  <td class="p-3">${r.date}</td>
+                  <td class="p-3 font-medium">${invoiceTab === 'sales' ? r.customerName : r.supplierName}</td>
+                  <td class="p-3 text-right font-bold">${formatIDR(invoiceTab === 'sales' ? r.subtotal : r.total)}</td>
+                  <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.paymentStatus === 'Lunas' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.paymentStatus}</span></td>
+                  <td class="p-3 text-right space-x-1 whitespace-nowrap">
+                    <button onclick="openInvoiceA4('${invoiceTab}','${r.id}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-orange-600">Preview A4</button>
+                    ${isAdmin() ? `
+                      <button onclick="openEditInvoice('${invoiceTab}','${r.id}')" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100">Edit</button>
+                      <button onclick="deleteInvoice('${invoiceTab}','${r.id}')" class="px-2 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50">Hapus</button>
+                    ` : ''}
+                  </td>
+                </tr>`).join('') || `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada data invoice.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function openEditInvoice(type, id) {
+      if (type === 'sales') {
+        const s = db.sales.find(x => x.id === id);
+        if (!s) return;
+        openModal(`Edit Invoice ${s.id}`, `
+          <form onsubmit="saveEditSale(event,'${s.id}')" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="font-semibold">Konsumen</label><input id="edCust" value="${s.customerName}" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+              <div><label class="font-semibold">Status Bayar</label>
+                <select id="edPayStatus" class="w-full mt-1 px-3 py-2 rounded-lg border">
+                  ${['Belum Lunas', 'DP', 'Lunas'].map(st => `<option ${s.paymentStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+              <div><label class="font-semibold">DP Dibayar</label><input id="edDP" type="number" value="${s.dp}" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+              <div><label class="font-semibold">Status Produksi</label>
+                <select id="edProdStatus" class="w-full mt-1 px-3 py-2 rounded-lg border">
+                  ${PRODUCTION_STAGES.map(st => `<option ${s.productionStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div><label class="font-semibold">Catatan</label><textarea id="edNotes" class="w-full mt-1 px-3 py-2 rounded-lg border" rows="2">${s.notes || ''}</textarea></div>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-orange-600 text-white font-bold">Simpan Perubahan</button>
+          </form>
+        `, '', 'max-w-lg');
+      } else {
+        const p = db.purchases.find(x => x.id === id);
+        if (!p) return;
+        openModal(`Edit Invoice Pembelian ${p.id}`, `
+          <form onsubmit="saveEditPurchase(event,'${p.id}')" class="space-y-3 text-xs">
+            <div><label class="font-semibold">Supplier</label><input id="edSup" value="${p.supplierName}" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+            <div><label class="font-semibold">Status Bayar</label>
+              <select id="edPurStatus" class="w-full mt-1 px-3 py-2 rounded-lg border">
+                <option ${p.paymentStatus === 'Lunas' ? 'selected' : ''}>Lunas</option>
+                <option ${p.paymentStatus !== 'Lunas' ? 'selected' : ''}>Utang / Tempo</option>
+              </select>
+            </div>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-orange-600 text-white font-bold">Simpan Perubahan</button>
+          </form>
+        `, '', 'max-w-md');
+      }
+    }
+    function saveEditSale(e, id) {
+      e.preventDefault();
+      const s = db.sales.find(x => x.id === id);
+      s.customerName = document.getElementById('edCust').value;
+      s.paymentStatus = document.getElementById('edPayStatus').value;
+      s.dp = Number(document.getElementById('edDP').value) || 0;
+      s.remaining = s.paymentStatus === 'Lunas' ? 0 : Math.max(0, s.subtotal - s.dp);
+      s.productionStatus = document.getElementById('edProdStatus').value;
+      s.notes = document.getElementById('edNotes').value;
+      addAudit(`Edit Invoice Penjualan ${id}`);
+      closeModal();
+      renderInvoices(document.getElementById('mainContent'));
+      showToast('Invoice berhasil diperbarui.');
+    }
+    function saveEditPurchase(e, id) {
+      e.preventDefault();
+      const p = db.purchases.find(x => x.id === id);
+      p.supplierName = document.getElementById('edSup').value;
+      p.paymentStatus = document.getElementById('edPurStatus').value;
+      addAudit(`Edit Invoice Pembelian ${id}`);
+      closeModal();
+      renderInvoices(document.getElementById('mainContent'));
+      showToast('Invoice pembelian diperbarui.');
+    }
+    function deleteInvoice(type, id) {
+      if (type === 'sales') db.sales = db.sales.filter(x => x.id !== id);
+      else db.purchases = db.purchases.filter(x => x.id !== id);
+      addAudit(`Hapus Invoice ${id}`);
+      renderInvoices(document.getElementById('mainContent'));
+      showToast(`Invoice ${id} dihapus.`, 'warning');
+    }
+
+    function buildLogoHtml() {
+      if (db.settings.logoBase64) return `<img src="${db.settings.logoBase64}" class="w-16 h-16 object-contain rounded-lg border" />`;
+      return `<div class="w-14 h-14 rounded-xl bg-slate-900 text-orange-500 flex items-center justify-center font-extrabold text-xl">DA</div>`;
+    }
+
+    function openInvoiceA4(type, id) {
+      const cfg = db.settings;
+      let html = '';
+      if (type === 'sales') {
+        const s = db.sales.find(x => x.id === id);
+        if (!s) return;
+        const mockup = db.mockups.find(m => m.invoiceId === s.id);
+        html = `
+          <div id="a4DocContent" class="a4-page text-xs">
+            <div class="flex justify-between items-start border-b-2 border-slate-900 pb-4 mb-5">
+              <div class="flex gap-3 items-center">
+                ${buildLogoHtml()}
+                <div>
+                  <h1 class="text-xl font-extrabold tracking-tight text-slate-900">${cfg.companyName}</h1>
+                  <p class="text-[11px] text-slate-600">${cfg.address}</p>
+                  <p class="text-[11px] text-slate-600">Telp/WA: ${cfg.phone} | ${cfg.email}</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-extrabold text-orange-600">INVOICE PENJUALAN</div>
+                <div class="font-mono font-bold text-sm">${s.id}</div>
+                <div class="text-[11px] text-slate-500">Tanggal: ${s.date}</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Kepada Yth:</div>
+                <div class="font-bold text-sm">${s.customerName}</div>
+                <div>${s.customerPhone}</div>
+                <div>${s.customerAddress || '-'}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Status Pembayaran & Produksi</div>
+                <div class="font-bold text-sm text-orange-600">${s.paymentStatus} (${s.paymentMethod})</div>
+                <div>Progres: <strong>${s.productionStatus}</strong></div>
+                <div>Deadline: ${s.deadline || '-'}</div>
+              </div>
+            </div>
+            <table class="w-full border-collapse mb-5">
+              <thead>
+                <tr class="bg-slate-900 text-white">
+                  <th class="p-2 text-left">Deskripsi Produk / Jasa</th>
+                  <th class="p-2 text-center">Qty</th>
+                  <th class="p-2 text-right">Harga</th>
+                  <th class="p-2 text-right">Biaya Tambahan</th>
+                  <th class="p-2 text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 border border-slate-200">
+                ${s.items.map(it => {
+                  const extra = (it.designFee || 0) + (it.screenPrintFee || 0) + (it.sewingFee || 0) + (it.extraFee || 0) - (it.discount || 0);
+                  const rowTot = (it.qty * it.price) + extra;
+                  return `<tr>
+                    <td class="p-2"><strong>${it.name}</strong><div class="text-[10px] text-slate-500">${it.category} • ${it.material} • ${it.size} • ${it.color}</div></td>
+                    <td class="p-2 text-center">${it.qty}</td>
+                    <td class="p-2 text-right">${formatIDR(it.price)}</td>
+                    <td class="p-2 text-right">${formatIDR(extra)}</td>
+                    <td class="p-2 text-right font-bold">${formatIDR(rowTot)}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+            <div class="flex justify-between items-start gap-6">
+              <div class="w-1/2 p-3 rounded-xl bg-slate-50 border text-[11px]">
+                <div class="font-bold mb-1">Informasi Pembayaran:</div>
+                <div>${cfg.bankInfo}</div>
+                ${s.notes ? `<div class="mt-2 text-slate-600"><strong>Catatan:</strong> ${s.notes}</div>` : ''}
+              </div>
+              <div class="w-1/2 space-y-1.5 text-xs">
+                <div class="flex justify-between"><span>Total Tagihan:</span><strong>${formatIDR(s.subtotal)}</strong></div>
+                <div class="flex justify-between"><span>Uang Muka (DP):</span><strong>${formatIDR(s.dp)}</strong></div>
+                <div class="flex justify-between border-t-2 border-slate-900 pt-1.5 text-sm font-extrabold text-orange-600">
+                  <span>Sisa Pembayaran:</span><span>${formatIDR(s.remaining)}</span>
+                </div>
+              </div>
+            </div>
+            <div class="mt-10 flex justify-between text-center">
+              <div class="w-44"><div class="text-slate-500 mb-14">Konsumen,</div><div class="border-t border-slate-400 pt-1 font-bold">${s.customerName}</div></div>
+              <div class="w-44"><div class="text-slate-500 mb-14">Hormat Kami,</div><div class="border-t border-slate-400 pt-1 font-bold">${cfg.companyName}</div></div>
+            </div>
+            ${mockup ? `
+              <div class="page-break mt-10 pt-6 border-t-2 border-dashed border-slate-300">
+                <h2 class="text-base font-extrabold text-center mb-1">LEMBAR KONFIRMASI MOCKUP DESAIN</h2>
+                <p class="text-center text-[11px] text-slate-500 mb-3">Ref Invoice: ${s.id} | Status: <strong>${mockup.status}</strong> | Ukuran Cetak: ${mockup.printSizeNote || '-'}</p>
+                <div class="p-4 bg-slate-50 rounded-2xl border">
+                  ${renderManualMockupView(mockup)}
+                </div>
+                <p class="mt-3 text-[11px] text-slate-600"><strong>Catatan Revisi:</strong> ${mockup.revisionNote || '-'}</p>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else {
+        const p = db.purchases.find(x => x.id === id);
+        if (!p) return;
+        html = `
+          <div id="a4DocContent" class="a4-page text-xs">
+            <div class="flex justify-between items-start border-b-2 border-slate-900 pb-4 mb-5">
+              <div class="flex gap-3 items-center">${buildLogoHtml()}<div><h1 class="text-xl font-extrabold">${cfg.companyName}</h1><p class="text-[11px] text-slate-600">${cfg.address}</p></div></div>
+              <div class="text-right"><div class="text-lg font-extrabold text-slate-900">INVOICE PEMBELIAN</div><div class="font-mono font-bold">${p.id}</div><div class="text-[11px] text-slate-500">${p.date}</div></div>
+            </div>
+            <div class="mb-4 p-3 bg-slate-50 rounded-xl border">
+              <strong>Supplier:</strong> ${p.supplierName} (${p.supplierPhone || '-'}) | <strong>Status:</strong> ${p.paymentStatus}
+            </div>
+            <table class="w-full border-collapse mb-4">
+              <thead><tr class="bg-slate-900 text-white"><th class="p-2 text-left">Barang</th><th class="p-2 text-center">Qty</th><th class="p-2 text-right">Harga</th><th class="p-2 text-right">Subtotal</th></tr></thead>
+              <tbody class="divide-y border">
+                ${p.items.map(it => `<tr><td class="p-2">${it.name} <span class="text-[10px] text-slate-500">(${it.category})</span></td><td class="p-2 text-center">${it.qty} ${it.unit}</td><td class="p-2 text-right">${formatIDR(it.price)}</td><td class="p-2 text-right font-bold">${formatIDR((it.qty * it.price) - (it.discount || 0))}</td></tr>`).join('')}
+              </tbody>
+            </table>
+            <div class="text-right space-y-1">
+              <div>Ongkir: ${formatIDR(p.shipping)} | Pajak: ${formatIDR(p.tax)}</div>
+              <div class="text-base font-extrabold text-orange-600">Total Pembelian: ${formatIDR(p.total)}</div>
+            </div>
+          </div>
+        `;
+      }
+      const actions = `
+        <button onclick="printA4Content()" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-xs font-bold flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Print A4</button>
+        <button onclick="downloadA4PDF('${id}.pdf')" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5"></i> Download PDF</button>
+      `;
+      openModal(`Preview A4 — ${id}`, `<div class="overflow-x-auto">${html}</div>`, actions, 'max-w-5xl');
+    }
+
+    function openProfitSplitA4() {
+      const f = computeFinancials();
+      const cfg = db.settings;
+      const html = `
+        <div id="a4DocContent" class="a4-page text-xs">
+          <div class="flex justify-between items-center border-b-2 border-slate-900 pb-4 mb-6">
+            <div class="flex gap-3 items-center">${buildLogoHtml()}<div><h1 class="text-xl font-extrabold">${cfg.companyName}</h1><p class="text-[11px] text-slate-600">${cfg.address}</p></div></div>
+            <div class="text-right"><div class="text-lg font-extrabold text-orange-600">LAPORAN BAGI HASIL</div><div class="text-[11px]">Tanggal Cetak: ${todayISO()}</div></div>
+          </div>
+          <div class="space-y-2 mb-6 bg-slate-50 p-4 rounded-xl border">
+            <div class="flex justify-between"><span>Total Pendapatan (Penjualan)</span><strong>${formatIDR(f.totalSales)}</strong></div>
+            <div class="flex justify-between"><span>Total Pembelian Bahan</span><strong>${formatIDR(f.totalPurchases)}</strong></div>
+            <div class="flex justify-between"><span>Biaya Operasional & Gaji</span><strong>${formatIDR(f.totalOpEx + f.totalPayroll)}</strong></div>
+            <div class="flex justify-between border-t pt-2 text-base font-extrabold text-emerald-700"><span>LABA BERSIH</span><span>${formatIDR(f.netProfit)}</span></div>
+          </div>
+          <h3 class="font-bold text-sm mb-2">Alokasi Pembagian Keuntungan (${f.split.company}% : ${f.split.emergency}% : ${f.split.investor}%)</h3>
+          <table class="w-full border-collapse border mb-8">
+            <thead class="bg-slate-900 text-white"><tr><th class="p-2.5 text-left">Pos Alokasi</th><th class="p-2.5 text-center">Persentase</th><th class="p-2.5 text-right">Nominal</th></tr></thead>
+            <tbody class="divide-y">
+              <tr><td class="p-2.5 font-semibold">Dana Perusahaan</td><td class="p-2.5 text-center">${f.split.company}%</td><td class="p-2.5 text-right font-bold">${formatIDR(f.companyShare)}</td></tr>
+              <tr><td class="p-2.5 font-semibold">Dana Darurat</td><td class="p-2.5 text-center">${f.split.emergency}%</td><td class="p-2.5 text-right font-bold">${formatIDR(f.emergencyShare)}</td></tr>
+              <tr><td class="p-2.5 font-semibold">Dana Investor</td><td class="p-2.5 text-center">${f.split.investor}%</td><td class="p-2.5 text-right font-bold">${formatIDR(f.investorShare)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+      const actions = `
+        <button onclick="printA4Content()" class="px-3 py-1.5 rounded-lg bg-orange-600 text-xs font-bold">Print A4</button>
+        <button onclick="downloadA4PDF('Laporan-Bagi-Hasil.pdf')" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold">Download PDF</button>
+      `;
+      openModal('Cetak A4 Laporan Bagi Hasil', `<div class="overflow-x-auto">${html}</div>`, actions, 'max-w-5xl');
+    }
+
+    function printA4Content() {
+      const src = document.getElementById('a4DocContent');
+      if (!src) return;
+      const pa = document.getElementById('printArea');
+      pa.innerHTML = src.outerHTML;
+      pa.classList.remove('hidden');
+      window.print();
+      setTimeout(() => { pa.classList.add('hidden'); pa.innerHTML = ''; }, 500);
+    }
+    function downloadA4PDF(filename) {
+      const el = document.getElementById('a4DocContent');
+      if (!el || typeof html2pdf === 'undefined') { printA4Content(); return; }
+      html2pdf().set({ margin: 0, filename, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(el).save();
+      showToast('Mengunduh PDF A4...');
+    }
+
+    /*************************************************************************
+     * 10. MENU 7: MOCKUP DESAIN MANUAL (IMPORT FILE KOMPUTER, TANPA TEMPLATE)
+     *************************************************************************/
+    let activeMockup = {
+      id: 'MCK-NEW',
+      invoiceId: '',
+      title: '',
+      frontImage: '',
+      backImage: '',
+      widthPct: 85,
+      heightPx: 320,
+      zoom: 100,
+      align: 'center',
+      printSizeNote: '',
+      customText: '',
+      status: 'Draft',
+      revisionNote: ''
+    };
+
+    function renderManualMockupView(m) {
+      const alignMap = { left: 'justify-start', center: 'justify-center', right: 'justify-end' };
+      const justify = alignMap[m.align] || 'justify-center';
+      const w = Number(m.widthPct) || 85;
+      const h = Number(m.heightPx) || 320;
+      const z = (Number(m.zoom) || 100) / 100;
+
+      const box = (label, src) => {
+        if (!src) return '';
+        return `
+          <div class="flex-1 min-w-[200px] border border-slate-200 rounded-xl bg-white p-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 text-center">${label}</div>
+            <div class="w-full overflow-hidden flex ${justify} items-center" style="min-height:${Math.round(h * 0.6)}px;">
+              <img src="${src}" alt="${label}" style="width:${w}%; max-height:${h}px; transform:scale(${z}); transform-origin:center;" class="object-contain rounded-lg transition-all" />
+            </div>
+          </div>
+        `;
+      };
+
+      const hasAny = m.frontImage || m.backImage;
+      if (!hasAny) {
+        return `<div class="w-full py-16 text-center text-slate-400 text-xs font-medium border-2 border-dashed border-slate-300 rounded-xl bg-white">Belum ada file mockup yang di-import dari komputer.<br/>Gunakan tombol Upload File Gambar di panel kiri.</div>`;
+      }
+
+      return `
+        <div class="w-full space-y-3">
+          <div class="flex flex-wrap gap-3 ${justify}">
+            ${box('Tampak Depan / Lembar 1', m.frontImage)}
+            ${box('Tampak Belakang / Lembar 2', m.backImage)}
+          </div>
+          ${m.customText ? `<div class="text-center text-xs font-bold text-slate-800">${m.customText}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderMockups(el) {
+      el.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs">
+            <div>
+              <h3 class="font-bold text-sm">Mockup Manual (Import dari Komputer)</h3>
+              <p class="text-[11px] text-slate-500">Tanpa template bawaan — upload langsung file desain/mockup konsumen dan sesuaikan ukurannya.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><label class="font-semibold">Hubungkan Invoice / PO</label>
+                <select onchange="activeMockup.invoiceId=this.value" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border">
+                  <option value="">-- Pilih PO --</option>
+                  ${db.sales.map(s => `<option value="${s.id}" ${activeMockup.invoiceId === s.id ? 'selected' : ''}>${s.id} - ${s.customerName}</option>`).join('')}
+                </select>
+              </div>
+              <div><label class="font-semibold">Judul Mockup</label>
+                <input type="text" placeholder="Contoh: Desain Kaos Event" value="${activeMockup.title || ''}" oninput="activeMockup.title=this.value" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border" />
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div>
+                <label class="font-semibold block mb-1">Import Gambar 1 (Depan / Utama)</label>
+                <div class="flex items-center gap-2">
+                  <input type="file" accept="image/*" onchange="handleManualMockupUpload(event,'frontImage')" class="w-full text-[11px]" />
+                  ${activeMockup.frontImage ? `<button type="button" onclick="activeMockup.frontImage='';renderMockups(document.getElementById('mainContent'));" class="text-red-600 font-bold">✕</button>` : ''}
+                </div>
+              </div>
+              <div class="pt-2 border-t border-slate-200">
+                <label class="font-semibold block mb-1">Import Gambar 2 (Belakang / Opsional)</label>
+                <div class="flex items-center gap-2">
+                  <input type="file" accept="image/*" onchange="handleManualMockupUpload(event,'backImage')" class="w-full text-[11px]" />
+                  ${activeMockup.backImage ? `<button type="button" onclick="activeMockup.backImage='';renderMockups(document.getElementById('mainContent'));" class="text-red-600 font-bold">✕</button>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-orange-50 border border-orange-200 space-y-2.5">
+              <div class="font-bold text-orange-800">Pengaturan Ukuran & Posisi Manual</div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="font-semibold flex justify-between"><span>Lebar (%)</span><span>${activeMockup.widthPct}%</span></label>
+                  <input type="range" min="20" max="100" value="${activeMockup.widthPct}" oninput="activeMockup.widthPct=Number(this.value);refreshMockupPreview();this.previousElementSibling.lastElementChild.textContent=this.value+'%';" class="w-full" />
+                </div>
+                <div>
+                  <label class="font-semibold flex justify-between"><span>Zoom (%)</span><span>${activeMockup.zoom}%</span></label>
+                  <input type="range" min="50" max="150" value="${activeMockup.zoom}" oninput="activeMockup.zoom=Number(this.value);refreshMockupPreview();this.previousElementSibling.lastElementChild.textContent=this.value+'%';" class="w-full" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="font-semibold">Tinggi Maks (px)</label>
+                  <input type="number" min="120" max="900" value="${activeMockup.heightPx}" oninput="activeMockup.heightPx=Number(this.value)||320;refreshMockupPreview();" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-white" />
+                </div>
+                <div>
+                  <label class="font-semibold">Posisi / Alignment</label>
+                  <select onchange="activeMockup.align=this.value;refreshMockupPreview();" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-white">
+                    <option value="left" ${activeMockup.align === 'left' ? 'selected' : ''}>Kiri</option>
+                    <option value="center" ${activeMockup.align === 'center' ? 'selected' : ''}>Tengah</option>
+                    <option value="right" ${activeMockup.align === 'right' ? 'selected' : ''}>Kanan</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="font-semibold">Keterangan Ukuran Cetak (cm / px)</label>
+                <input type="text" placeholder="Contoh: Depan A3 (29x42cm), Belakang 10x10cm" value="${activeMockup.printSizeNote || ''}" oninput="activeMockup.printSizeNote=this.value" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-white" />
+              </div>
+            </div>
+
+            <div>
+              <label class="font-semibold">Keterangan Tambahan / Caption</label>
+              <input type="text" value="${activeMockup.customText || ''}" oninput="activeMockup.customText=this.value;refreshMockupPreview()" placeholder="Opsional" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="font-semibold">Status Persetujuan</label>
+                <select onchange="activeMockup.status=this.value" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border">
+                  ${['Draft', 'Menunggu Persetujuan', 'Revisi', 'Disetujui', 'Siap Produksi'].map(st => `<option ${activeMockup.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+              <div><label class="font-semibold">Catatan Revisi</label><input type="text" value="${activeMockup.revisionNote || ''}" oninput="activeMockup.revisionNote=this.value" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border" /></div>
+            </div>
+            ${isAdmin() ? `<button onclick="saveMockup()" class="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold">Simpan & Lampirkan ke Invoice A4</button>` : ''}
+            <button onclick="downloadMockupSheetPDF()" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold">Download Lembar Mockup (PDF A4)</button>
+          </div>
+
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between mockup-stage">
+            <div id="mockupPreviewWrap" class="w-full flex-1 flex items-center justify-center p-2">${renderManualMockupView(activeMockup)}</div>
+            <div class="mt-4 w-full bg-white p-3 rounded-xl border">
+              <h4 class="font-bold text-xs mb-2">Mockup Tersimpan (${db.mockups.length})</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                ${db.mockups.map(m => `
+                  <div class="p-2.5 rounded-xl border bg-slate-50 flex justify-between items-center gap-2">
+                    <div class="min-w-0">
+                      <div class="font-bold truncate">${m.invoiceId || 'Umum'} — ${m.title || 'Mockup Manual'}</div>
+                      <div class="text-[10px] text-slate-500">${m.status} • ${m.printSizeNote || 'Ukuran bebas'}</div>
+                    </div>
+                    <div class="flex gap-2 shrink-0">
+                      <button onclick="activeMockup=structuredClone(db.mockups.find(x=>x.id==='${m.id}'));renderMockups(document.getElementById('mainContent'));" class="text-orange-600 font-semibold">Muat</button>
+                      ${isAdmin() ? `<button onclick="db.mockups=db.mockups.filter(x=>x.id!=='${m.id}');saveDB();renderMockups(document.getElementById('mainContent'));" class="text-red-600 font-semibold">Hapus</button>` : ''}
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function refreshMockupPreview() {
+      const w = document.getElementById('mockupPreviewWrap');
+      if (w) w.innerHTML = renderManualMockupView(activeMockup);
+    }
+    function handleManualMockupUpload(e, field) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => { activeMockup[field] = ev.target.result; renderMockups(document.getElementById('mainContent')); };
+      reader.readAsDataURL(file);
+    }
+    function saveMockup() {
+      const id = 'MCK-' + Date.now().toString().slice(-4);
+      db.mockups.unshift({ ...structuredClone(activeMockup), id, updatedAt: todayISO() });
+      addAudit(`Simpan Mockup Manual ${id} untuk ${activeMockup.invoiceId || 'Umum'}`);
+      renderMockups(document.getElementById('mainContent'));
+      showToast('Mockup manual tersimpan & terlampir di Invoice A4!');
+    }
+    function downloadMockupSheetPDF() {
+      const el = document.getElementById('mockupPreviewWrap');
+      if (!el || typeof html2pdf === 'undefined') { window.print(); return; }
+      html2pdf().set({ margin: 10, filename: `Mockup-${activeMockup.invoiceId || 'DIFERD-ART'}.pdf`, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(el).save();
+      showToast('Mengunduh PDF lembar mockup...');
+    }
+    function renderCustomers(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-sm">Database Konsumen (${db.customers.length})</h3>
+            ${isAdmin() ? `<button onclick="openAddCustomerModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">+ Tambah Konsumen</button>` : ''}
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">ID</th><th class="p-3">Nama</th><th class="p-3">No. WhatsApp</th><th class="p-3">Alamat</th><th class="p-3 text-right">Aksi</th></tr></thead>
+              <tbody class="divide-y">
+                ${db.customers.map(c => `<tr><td class="p-3 font-mono">${c.id}</td><td class="p-3 font-semibold">${c.name}</td><td class="p-3">${c.phone}</td><td class="p-3">${c.address || '-'}</td><td class="p-3 text-right">${isAdmin() ? `<button onclick="db.customers=db.customers.filter(x=>x.id!=='${c.id}');saveDB();renderCustomers(document.getElementById('mainContent'));" class="text-red-600 font-semibold">Hapus</button>` : '-'}</td></tr>`).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data konsumen.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+    function openAddCustomerModal() {
+      openModal('Tambah Konsumen', `
+        <form onsubmit="event.preventDefault();db.customers.unshift({id:'CUS-'+Date.now().toString().slice(-4),name:ncName.value,phone:ncPhone.value,address:ncAddr.value});saveDB();closeModal();renderCustomers(document.getElementById('mainContent'));showToast('Konsumen ditambahkan');" class="space-y-3 text-xs">
+          <input id="ncName" required placeholder="Nama Konsumen" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="ncPhone" required placeholder="No WhatsApp" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="ncAddr" placeholder="Alamat" class="w-full px-3 py-2 rounded-lg border" />
+          <button class="px-4 py-2 rounded-xl bg-orange-600 text-white font-bold">Simpan</button>
+        </form>
+      `, '', 'max-w-md');
+    }
+
+    function renderSuppliers(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-sm">Database Supplier (${db.suppliers.length})</h3>
+            ${isAdmin() ? `<button onclick="openAddSupplierModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">+ Tambah Supplier</button>` : ''}
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">ID</th><th class="p-3">Supplier</th><th class="p-3">Kontak</th><th class="p-3">Kategori</th><th class="p-3 text-right">Aksi</th></tr></thead>
+              <tbody class="divide-y">
+                ${db.suppliers.map(s => `<tr><td class="p-3 font-mono">${s.id}</td><td class="p-3 font-semibold">${s.name}</td><td class="p-3">${s.phone}</td><td class="p-3">${s.category || '-'}</td><td class="p-3 text-right"><button onclick="db.suppliers=db.suppliers.filter(x=>x.id!=='${s.id}');saveDB();renderSuppliers(document.getElementById('mainContent'));" class="text-red-600 font-semibold">Hapus</button></td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+    function openAddSupplierModal() {
+      openModal('Tambah Supplier', `
+        <form onsubmit="event.preventDefault();db.suppliers.unshift({id:'SUP-'+Date.now().toString().slice(-4),name:nsName.value,phone:nsPhone.value,category:nsCat.value});saveDB();closeModal();renderSuppliers(document.getElementById('mainContent'));showToast('Supplier ditambahkan');" class="space-y-3 text-xs">
+          <input id="nsName" required placeholder="Nama Supplier" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="nsPhone" required placeholder="Kontak / WA" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="nsCat" placeholder="Kategori Barang" class="w-full px-3 py-2 rounded-lg border" />
+          <button class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Simpan</button>
+        </form>
+      `, '', 'max-w-md');
+    }
+
+    /*************************************************************************
+     * 11. MENU 8 & 9: ORDER PRODUKSI & INVENTORY
+     *************************************************************************/
+    function renderOrders(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-900 text-white"><tr><th class="p-3">No. PO</th><th class="p-3">Konsumen</th><th class="p-3">Deadline</th><th class="p-3">PIC</th><th class="p-3">Tahap Produksi (12 Tahap)</th></tr></thead>
+            <tbody class="divide-y">
+              ${db.sales.map(s => `
+                <tr>
+                  <td class="p-3 font-mono font-bold">${s.id}</td>
+                  <td class="p-3">${s.customerName}</td>
+                  <td class="p-3">${s.deadline || '-'}</td>
+                  <td class="p-3">${s.pic || '-'}</td>
+                  <td class="p-3">
+                    ${isAdmin() ? `
+                      <select onchange="updateOrderStage('${s.id}',this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">
+                        ${PRODUCTION_STAGES.map(st => `<option ${s.productionStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                      </select>
+                    ` : `<span class="px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 font-bold text-[10px]">${s.productionStatus}</span>`}
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    function updateOrderStage(id, stage) {
+      const s = db.sales.find(x => x.id === id);
+      if (!s) return;
+      s.productionStatus = stage;
+      addAudit(`Update status produksi ${id} -> ${stage}`);
+      showToast(`Status ${id} diubah ke ${stage}`);
+    }
+
+    function renderInventory(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto mb-5">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-900 text-white"><tr><th class="p-3">Barang</th><th class="p-3">Kategori</th><th class="p-3 text-center">Awal</th><th class="p-3 text-center">Masuk</th><th class="p-3 text-center">Keluar</th><th class="p-3 text-center">Akhir</th><th class="p-3 text-right">Harga Beli</th><th class="p-3 text-right">Nilai</th></tr></thead>
+            <tbody class="divide-y">
+              ${db.inventory.map(it => {
+                const akhir = it.initial + it.inQty - it.outQty;
+                const low = akhir <= it.minStock;
+                return `<tr class="${low ? 'bg-red-50' : ''}">
+                  <td class="p-3 font-semibold">${it.name} ${low ? '<span class="ml-1 px-1.5 py-0.5 bg-red-600 text-white text-[9px] rounded font-bold">MENIPIS</span>' : ''}</td>
+                  <td class="p-3">${it.category}</td>
+                  <td class="p-3 text-center">${it.initial}</td>
+                  <td class="p-3 text-center text-emerald-600 font-semibold">+${it.inQty}</td>
+                  <td class="p-3 text-center text-red-600 font-semibold">-${it.outQty}</td>
+                  <td class="p-3 text-center font-extrabold">${akhir} ${it.unit}</td>
+                  <td class="p-3 text-right">${formatIDR(it.lastPrice)}</td>
+                  <td class="p-3 text-right font-bold">${formatIDR(akhir * it.lastPrice)}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 12. MENU 10, 11, 12: KARYAWAN, GAJI BORONGAN, KASBON
+     *************************************************************************/
+    function renderEmployees(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex justify-between mb-4"><h3 class="font-bold text-sm">Data Karyawan (${db.employees.length})</h3>
+            <button onclick="openAddEmpModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">+ Karyawan</button>
+          </div>
+          <table class="w-full text-xs text-left"><thead class="bg-slate-50"><tr><th class="p-3">ID</th><th class="p-3">Nama</th><th class="p-3">Bagian</th><th class="p-3">No WA</th><th class="p-3 text-right">Tarif Borongan</th></tr></thead>
+          <tbody class="divide-y">${db.employees.map(e => `<tr><td class="p-3 font-mono">${e.id}</td><td class="p-3 font-semibold">${e.name}</td><td class="p-3">${e.role}</td><td class="p-3">${e.phone}</td><td class="p-3 text-right font-bold">${formatIDR(e.pieceRate)}</td></tr>`).join('')}</tbody></table>
+        </div>
+      `;
+    }
+    function openAddEmpModal() {
+      openModal('Tambah Karyawan', `
+        <form onsubmit="event.preventDefault();db.employees.push({id:'EMP-'+Date.now().toString().slice(-3),name:emN.value,role:emR.value,phone:emP.value,pieceRate:Number(emT.value)||0});saveDB();closeModal();renderEmployees(document.getElementById('mainContent'));showToast('Karyawan ditambahkan');" class="space-y-3 text-xs">
+          <input id="emN" required placeholder="Nama Karyawan" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="emR" required placeholder="Bagian (Sablon/Jahit/Packing)" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="emP" placeholder="No WA" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="emT" type="number" required placeholder="Tarif Borongan / pcs" class="w-full px-3 py-2 rounded-lg border" />
+          <button class="px-4 py-2 rounded-xl bg-orange-600 text-white font-bold">Simpan</button>
+        </form>
+      `, '', 'max-w-md');
+    }
+
+    function renderPayroll(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+          <form onsubmit="savePayroll(event)" class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs border-b pb-4 items-end">
+            <div><label class="font-semibold">Karyawan</label><select id="prEmp" class="w-full mt-1 px-2 py-1.5 rounded-lg border">${db.employees.map(e => `<option value="${e.id}">${e.name}</option>`).join('')}</select></div>
+            <div><label class="font-semibold">No. Order</label><input id="prOrder" placeholder="INV-..." class="w-full mt-1 px-2 py-1.5 rounded-lg border" /></div>
+            <div><label class="font-semibold">Qty Hasil</label><input id="prQty" type="number" min="1" value="1" class="w-full mt-1 px-2 py-1.5 rounded-lg border" /></div>
+            <div><label class="font-semibold">Tarif</label><input id="prRate" type="number" value="5000" class="w-full mt-1 px-2 py-1.5 rounded-lg border" /></div>
+            <div><label class="font-semibold">Pot. Kasbon</label><input id="prKasbon" type="number" value="0" class="w-full mt-1 px-2 py-1.5 rounded-lg border" /></div>
+            <button type="submit" class="py-2 rounded-xl bg-orange-600 text-white font-bold">Hitung & Simpan</button>
+          </form>
+          <table class="w-full text-xs text-left"><thead class="bg-slate-50"><tr><th class="p-2.5">Tgl</th><th class="p-2.5">Karyawan</th><th class="p-2.5">Order</th><th class="p-2.5 text-right">Total Upah</th><th class="p-2.5 text-right">Kasbon</th><th class="p-2.5 text-right">Gaji Bersih</th></tr></thead>
+          <tbody class="divide-y">${db.payroll.map(p => `<tr><td class="p-2.5">${p.date}</td><td class="p-2.5 font-semibold">${p.empName}</td><td class="p-2.5">${p.orderId || '-'}</td><td class="p-2.5 text-right">${formatIDR(p.gross)}</td><td class="p-2.5 text-right text-red-600">-${formatIDR(p.kasbon)}</td><td class="p-2.5 text-right font-bold text-emerald-700">${formatIDR(p.netWage)}</td></tr>`).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada data gaji.</td></tr>'}</tbody></table>
+        </div>
+      `;
+    }
+    function savePayroll(e) {
+      e.preventDefault();
+      const emp = db.employees.find(x => x.id === document.getElementById('prEmp').value);
+      const qty = Number(document.getElementById('prQty').value) || 0;
+      const rate = Number(document.getElementById('prRate').value) || 0;
+      const kasbon = Number(document.getElementById('prKasbon').value) || 0;
+      const gross = qty * rate;
+      db.payroll.unshift({ id: 'PAY-' + Date.now().toString().slice(-4), date: todayISO(), empName: emp?.name || '-', orderId: document.getElementById('prOrder').value, qty, rate, gross, kasbon, netWage: Math.max(0, gross - kasbon) });
+      addAudit(`Input Gaji Borongan ${emp?.name} (${formatIDR(gross - kasbon)})`);
+      renderPayroll(document.getElementById('mainContent'));
+      showToast('Gaji borongan disimpan.');
+    }
+
+    function renderAdvances(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <form onsubmit="event.preventDefault();db.advances.unshift({id:'KSB-'+Date.now().toString().slice(-4),date:todayISO(),empName:kbEmp.value,amount:Number(kbAmt.value)||0,note:kbNote.value,status:'Belum Lunas'});saveDB();renderAdvances(document.getElementById('mainContent'));showToast('Kasbon dicatat');" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+            <select id="kbEmp" class="px-3 py-2 rounded-lg border">${db.employees.map(e => `<option>${e.name}</option>`).join('')}</select>
+            <input id="kbAmt" type="number" required placeholder="Nominal Kasbon" class="px-3 py-2 rounded-lg border" />
+            <input id="kbNote" placeholder="Keperluan" class="px-3 py-2 rounded-lg border" />
+            <button class="py-2 rounded-xl bg-slate-900 text-white font-bold">Catat Kasbon</button>
+          </form>
+          <table class="w-full text-xs text-left"><thead class="bg-slate-50"><tr><th class="p-2.5">Tanggal</th><th class="p-2.5">Karyawan</th><th class="p-2.5">Keperluan</th><th class="p-2.5 text-right">Nominal</th><th class="p-2.5">Status</th></tr></thead>
+          <tbody class="divide-y">${db.advances.map(a => `<tr><td class="p-2.5">${a.date}</td><td class="p-2.5 font-semibold">${a.empName}</td><td class="p-2.5">${a.note}</td><td class="p-2.5 text-right font-bold">${formatIDR(a.amount)}</td><td class="p-2.5">${a.status}</td></tr>`).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada kasbon.</td></tr>'}</tbody></table>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 13. MENU 13-16: KEUANGAN, BAGI HASIL, DANA DARURAT, INVESTOR
+     *************************************************************************/
+    let profitPreviewMonth = todayISO().slice(0, 7); // Format: YYYY-MM
+
+    function computeMonthlyFinancials(ym) {
+      const sales = db.sales.filter(s => (s.date || '').startsWith(ym));
+      const purchases = db.purchases.filter(p => (p.date || '').startsWith(ym));
+      const expenses = db.expenses.filter(e => (e.date || '').startsWith(ym));
+      const payroll = db.payroll.filter(p => (p.date || '').startsWith(ym));
+
+      const totalSales = sales.reduce((a, b) => a + (b.subtotal || 0), 0);
+      const totalPurchases = purchases.reduce((a, b) => a + (b.total || 0), 0);
+      const totalOpEx = expenses.reduce((a, b) => a + (b.amount || 0), 0);
+      const totalPayroll = payroll.reduce((a, b) => a + (b.netWage || 0), 0);
+      const totalCost = totalPurchases + totalOpEx + totalPayroll;
+      const rawProfit = totalSales - totalCost;
+      const netProfit = Math.max(0, rawProfit);
+      const split = db.settings.profitSplit || { company: 50, emergency: 30, investor: 20 };
+
+      return {
+        ym, salesCount: sales.length, purchasesCount: purchases.length,
+        totalSales, totalPurchases, totalOpEx, totalPayroll, totalCost,
+        rawProfit, netProfit, split,
+        companyShare: Math.round(netProfit * (split.company / 100)),
+        emergencyShare: Math.round(netProfit * (split.emergency / 100)),
+        investorShare: Math.round(netProfit * (split.investor / 100))
+      };
+    }
+
+    function formatMonthLabel(ym) {
+      if (!ym || !ym.includes('-')) return ym;
+      const [y, m] = ym.split('-');
+      const names = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      return `${names[Number(m) - 1] || m} ${y}`;
+    }
+
+    function openProfitSplitMonthlyA4(ym) {
+      const mf = computeMonthlyFinancials(ym);
+      const cfg = db.settings;
+      const label = formatMonthLabel(ym);
+      const html = `
+        <div id="a4DocContent" class="a4-page text-xs">
+          <div class="flex justify-between items-center border-b-2 border-slate-900 pb-4 mb-6">
+            <div class="flex gap-3 items-center">${buildLogoHtml()}<div><h1 class="text-xl font-extrabold">${cfg.companyName}</h1><p class="text-[11px] text-slate-600">${cfg.address}</p></div></div>
+            <div class="text-right"><div class="text-lg font-extrabold text-orange-600">LAPORAN BAGI HASIL</div><div class="font-bold text-sm">Periode: ${label}</div><div class="text-[11px]">Tanggal Cetak: ${todayISO()}</div></div>
+          </div>
+          <div class="space-y-2 mb-6 bg-slate-50 p-4 rounded-xl border">
+            <div class="flex justify-between"><span>Total Penjualan (${mf.salesCount} PO)</span><strong>${formatIDR(mf.totalSales)}</strong></div>
+            <div class="flex justify-between"><span>Total Pembelian Bahan (${mf.purchasesCount} PO)</span><strong>${formatIDR(mf.totalPurchases)}</strong></div>
+            <div class="flex justify-between"><span>Biaya Operasional</span><strong>${formatIDR(mf.totalOpEx)}</strong></div>
+            <div class="flex justify-between"><span>Gaji Borongan</span><strong>${formatIDR(mf.totalPayroll)}</strong></div>
+            <div class="flex justify-between border-t pt-2 text-base font-extrabold ${mf.rawProfit >= 0 ? 'text-emerald-700' : 'text-red-600'}"><span>LABA BERSIH</span><span>${formatIDR(mf.rawProfit)}</span></div>
+          </div>
+          <h3 class="font-bold text-sm mb-2">Alokasi Pembagian Keuntungan (${mf.split.company}% : ${mf.split.emergency}% : ${mf.split.investor}%)</h3>
+          <table class="w-full border-collapse border mb-8">
+            <thead class="bg-slate-900 text-white"><tr><th class="p-2.5 text-left">Pos Alokasi</th><th class="p-2.5 text-center">Persentase</th><th class="p-2.5 text-right">Nominal</th></tr></thead>
+            <tbody class="divide-y">
+              <tr><td class="p-2.5 font-semibold">Dana Perusahaan</td><td class="p-2.5 text-center">${mf.split.company}%</td><td class="p-2.5 text-right font-bold">${formatIDR(mf.companyShare)}</td></tr>
+              <tr><td class="p-2.5 font-semibold">Dana Darurat</td><td class="p-2.5 text-center">${mf.split.emergency}%</td><td class="p-2.5 text-right font-bold">${formatIDR(mf.emergencyShare)}</td></tr>
+              <tr><td class="p-2.5 font-semibold">Dana Investor</td><td class="p-2.5 text-center">${mf.split.investor}%</td><td class="p-2.5 text-right font-bold">${formatIDR(mf.investorShare)}</td></tr>
+            </tbody>
+          </table>
+          <div class="mt-10 flex justify-between text-center">
+            <div class="w-44"><div class="text-slate-500 mb-14">Mengetahui Investor,</div><div class="border-t border-slate-400 pt-1 font-bold">Investor</div></div>
+            <div class="w-44"><div class="text-slate-500 mb-14">Disetujui Oleh,</div><div class="border-t border-slate-400 pt-1 font-bold">${cfg.companyName}</div></div>
+          </div>
+        </div>
+      `;
+      const actions = `
+        <button onclick="printA4Content()" class="px-3 py-1.5 rounded-lg bg-orange-600 text-xs font-bold">Print A4</button>
+        <button onclick="downloadA4PDF('Bagi-Hasil-${ym}.pdf')" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold">Download PDF</button>
+      `;
+      openModal(`Cetak A4 Bagi Hasil — ${label}`, `<div class="overflow-x-auto">${html}</div>`, actions, 'max-w-5xl');
+    }
+
+    function renderFinance(el) {
+      const f = computeFinancials();
+      el.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+          <div class="bg-white p-4 rounded-2xl border"><div class="text-xs text-slate-500">Total Pendapatan</div><div class="text-xl font-extrabold text-emerald-600">${formatIDR(f.totalSales)}</div></div>
+          <div class="bg-white p-4 rounded-2xl border"><div class="text-xs text-slate-500">Total Biaya (Beli + Ops + Gaji)</div><div class="text-xl font-extrabold text-red-600">${formatIDR(f.totalCost)}</div></div>
+          <div class="bg-white p-4 rounded-2xl border"><div class="text-xs text-slate-500">Laba Bersih</div><div class="text-xl font-extrabold text-slate-900">${formatIDR(f.rawProfit)}</div></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <h3 class="font-bold text-sm">Pengeluaran Operasional</h3>
+          ${isAdmin() ? `<form onsubmit="event.preventDefault();db.expenses.unshift({id:'EXP-'+Date.now().toString().slice(-4),date:todayISO(),category:exCat.value,desc:exDesc.value,amount:Number(exAmt.value)||0,method:exMet.value});saveDB();renderFinance(document.getElementById('mainContent'));showToast('Pengeluaran dicatat');" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <input id="exCat" required placeholder="Kategori" class="px-2.5 py-2 rounded-lg border" />
+            <input id="exDesc" required placeholder="Keterangan" class="px-2.5 py-2 rounded-lg border" />
+            <input id="exAmt" type="number" required placeholder="Nominal" class="px-2.5 py-2 rounded-lg border" />
+            <select id="exMet" class="px-2.5 py-2 rounded-lg border"><option>Cash</option><option>Transfer</option></select>
+            <button class="py-2 rounded-xl bg-red-600 text-white font-bold">+ Pengeluaran</button>
+          </form>` : ''}
+          <table class="w-full text-xs text-left"><thead class="bg-slate-50"><tr><th class="p-2.5">Tanggal</th><th class="p-2.5">Kategori</th><th class="p-2.5">Keterangan</th><th class="p-2.5">Metode</th><th class="p-2.5 text-right">Nominal</th></tr></thead>
+          <tbody class="divide-y">${db.expenses.map(ex => `<tr><td class="p-2.5">${ex.date}</td><td class="p-2.5 font-semibold">${ex.category}</td><td class="p-2.5">${ex.desc}</td><td class="p-2.5">${ex.method}</td><td class="p-2.5 text-right font-bold text-red-600">${formatIDR(ex.amount)}</td></tr>`).join('')}</tbody></table>
+        </div>
+      `;
+    }
+
+    function renderProfit(el) {
+      const f = computeFinancials();
+      const mf = computeMonthlyFinancials(profitPreviewMonth);
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div><h3 class="font-bold text-base">Akumulasi Pembagian Keuntungan (${f.split.company}% : ${f.split.emergency}% : ${f.split.investor}%)</h3><p class="text-xs text-slate-500">Total Laba Bersih keseluruhan: <strong>${formatIDR(f.netProfit)}</strong></p></div>
+              <button onclick="openProfitSplitA4()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i> Cetak A4 Keseluruhan</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-5 rounded-2xl bg-slate-900 text-white"><div class="text-xs text-slate-400">Dana Perusahaan (${f.split.company}%)</div><div class="text-2xl font-extrabold mt-1">${formatIDR(f.companyShare)}</div></div>
+              <div class="p-5 rounded-2xl bg-orange-600 text-white"><div class="text-xs text-orange-100">Dana Darurat (${f.split.emergency}%)</div><div class="text-2xl font-extrabold mt-1">${formatIDR(f.emergencyShare)}</div></div>
+              <div class="p-5 rounded-2xl bg-red-600 text-white"><div class="text-xs text-red-100">Dana Investor (${f.split.investor}%)</div><div class="text-2xl font-extrabold mt-1">${formatIDR(f.investorShare)}</div></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4">
+              <div>
+                <h3 class="font-bold text-base text-orange-600">Preview Perbulan Bagi Hasil</h3>
+                <p class="text-xs text-slate-500">Pilih bulan & tahun untuk melihat kalkulasi laba bersih dan alokasi ${mf.split.company}:${mf.split.emergency}:${mf.split.investor} secara spesifik.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="month" value="${profitPreviewMonth}" onchange="profitPreviewMonth=this.value;renderProfit(document.getElementById('mainContent'));lucide.createIcons();"
+                  class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50" />
+                <button onclick="openProfitSplitMonthlyA4('${profitPreviewMonth}')" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5">
+                  <i data-lucide="printer" class="w-4 h-4"></i> Cetak A4 ${formatMonthLabel(profitPreviewMonth)}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-slate-50 border"><div class="text-slate-500">Penjualan (${mf.salesCount} PO)</div><div class="text-sm font-extrabold text-slate-900 mt-0.5">${formatIDR(mf.totalSales)}</div></div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border"><div class="text-slate-500">Pembelian (${mf.purchasesCount} PO)</div><div class="text-sm font-extrabold text-slate-900 mt-0.5">${formatIDR(mf.totalPurchases)}</div></div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border"><div class="text-slate-500">Operasional</div><div class="text-sm font-extrabold text-red-600 mt-0.5">${formatIDR(mf.totalOpEx)}</div></div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border"><div class="text-slate-500">Gaji Borongan</div><div class="text-sm font-extrabold text-red-600 mt-0.5">${formatIDR(mf.totalPayroll)}</div></div>
+              <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-semibold">Laba Bersih Bulan Ini</div><div class="text-sm font-extrabold ${mf.rawProfit >= 0 ? 'text-emerald-700' : 'text-red-600'} mt-0.5">${formatIDR(mf.rawProfit)}</div></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex justify-between items-center"><span class="font-bold">Perusahaan (${mf.split.company}%)</span><span class="text-base font-extrabold text-slate-900">${formatIDR(mf.companyShare)}</span></div>
+              <div class="p-4 rounded-xl border border-orange-200 bg-orange-50 flex justify-between items-center"><span class="font-bold text-orange-800">Dana Darurat (${mf.split.emergency}%)</span><span class="text-base font-extrabold text-orange-700">${formatIDR(mf.emergencyShare)}</span></div>
+              <div class="p-4 rounded-xl border border-red-200 bg-red-50 flex justify-between items-center"><span class="font-bold text-red-800">Investor (${mf.split.investor}%)</span><span class="text-base font-extrabold text-red-700">${formatIDR(mf.investorShare)}</span></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEmergency(el) {
+      const f = computeFinancials();
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="p-4 rounded-2xl bg-slate-900 text-white"><div class="text-xs text-slate-400">Saldo Akumulasi Dana Darurat</div><div class="text-2xl font-extrabold text-orange-400">${formatIDR(f.emergencyShare)}</div></div>
+          ${isAdmin() ? `<form onsubmit="event.preventDefault();db.emergencyFundLogs.unshift({date:todayISO(),type:efType.value,desc:efDesc.value,amount:Number(efAmt.value)||0});saveDB();renderEmergency(document.getElementById('mainContent'));showToast('Riwayat dana darurat disimpan');" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <select id="efType" class="px-3 py-2 rounded-lg border"><option value="IN">Tambah (IN)</option><option value="OUT">Penggunaan (OUT)</option></select>
+            <input id="efDesc" required placeholder="Keterangan" class="px-3 py-2 rounded-lg border" />
+            <input id="efAmt" type="number" required placeholder="Nominal" class="px-3 py-2 rounded-lg border" />
+            <button class="py-2 rounded-xl bg-orange-600 text-white font-bold">Simpan</button>
+          </form>` : ''}
+        </div>
+      `;
+    }
+
+    function renderInvestors(el) {
+      const f = computeFinancials();
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-orange-900 text-white">
+            <div class="text-xs text-slate-300">Total Hak Keuntungan Investor Saat Ini</div>
+            <div class="text-2xl font-extrabold">${formatIDR(f.investorShare)}</div>
+          </div>
+          <table class="w-full text-xs text-left"><thead class="bg-slate-50"><tr><th class="p-3">Nama Investor</th><th class="p-3">Porsi</th><th class="p-3 text-right">Hak Bagi Hasil</th></tr></thead>
+          <tbody class="divide-y">${db.investors.map(iv => `<tr><td class="p-3 font-semibold">${iv.name}</td><td class="p-3">${iv.sharePercent}%</td><td class="p-3 text-right font-bold text-orange-600">${formatIDR(f.investorShare * (iv.sharePercent / 100))}</td></tr>`).join('')}</tbody></table>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 14. MENU 17 & 18: LAPORAN & PENGATURAN
+     *************************************************************************/
+    function renderReports(el) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <h3 class="font-bold text-sm">Export & Laporan Bisnis</h3>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportSalesCSV()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Export Penjualan CSV / Excel</button>
+            <button onclick="openProfitSplitA4()" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold">Cetak A4 Bagi Hasil</button>
+          </div>
+          <p class="text-xs text-slate-500">Total Transaksi Penjualan: <strong>${db.sales.length}</strong> | Total Order Aktif: <strong>${db.sales.filter(s => s.productionStatus !== 'Pengiriman/Pengambilan').length}</strong></p>
+        </div>
+      `;
+    }
+    function exportSalesCSV() {
+      const headers = ['Invoice', 'Tanggal', 'Konsumen', 'WA', 'Total', 'DP', 'Sisa', 'Status Bayar', 'Status Produksi'];
+      const rows = db.sales.map(s => [s.id, s.date, s.customerName, s.customerPhone, s.subtotal, s.dp, s.remaining, s.paymentStatus, s.productionStatus]);
+      const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `DIFERD-ART-Penjualan-${todayISO()}.csv`;
+      a.click();
+      showToast('CSV berhasil diunduh.');
+    }
+
+    function renderSettings(el) {
+      const s = db.settings;
+      el.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+          <form onsubmit="saveSettingsProfile(event)" class="bg-white rounded-2xl border p-5 space-y-3">
+            <h3 class="font-bold text-sm">Profil Perusahaan & Logo</h3>
+            <div><label class="font-semibold">Upload Logo (Web & Invoice)</label><input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full mt-1" /></div>
+            <div><label class="font-semibold">Nama Perusahaan</label><input id="setComp" value="${s.companyName}" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+            <div><label class="font-semibold">Alamat</label><input id="setAddr" value="${s.address}" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+            <div><label class="font-semibold">Telepon / WA</label><input id="setPhone" value="${s.phone}" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+            <div><label class="font-semibold">Info Rekening</label><input id="setBank" value="${s.bankInfo}" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold">Simpan Profil</button>
+          </form>
+
+          <div class="space-y-5">
+            <form onsubmit="saveSettingsSecurity(event)" class="bg-white rounded-2xl border p-5 space-y-3">
+              <h3 class="font-bold text-sm">Keamanan Sandi & Persentase Bagi Hasil</h3>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="font-semibold">Sandi Admin</label><input id="setAdminPass" type="password" placeholder="Kosongkan jika tetap" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+                <div><label class="font-semibold">Sandi Investor</label><input id="setInvPass" type="password" placeholder="Kosongkan jika tetap" class="w-full mt-1 px-3 py-2 rounded-lg border" /></div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div><label class="font-semibold">Perusahaan %</label><input id="setSpComp" type="number" value="${s.profitSplit.company}" class="w-full mt-1 px-2 py-2 rounded-lg border" /></div>
+                <div><label class="font-semibold">Darurat %</label><input id="setSpEmg" type="number" value="${s.profitSplit.emergency}" class="w-full mt-1 px-2 py-2 rounded-lg border" /></div>
+                <div><label class="font-semibold">Investor %</label><input id="setSpInv" type="number" value="${s.profitSplit.investor}" class="w-full mt-1 px-2 py-2 rounded-lg border" /></div>
+              </div>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-orange-600 text-white font-bold">Simpan Pengaturan</button>
+            </form>
+
+            <div class="bg-white rounded-2xl border p-5 space-y-3">
+              <h3 class="font-bold text-sm">Backup & Restore Database</h3>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="downloadBackupJSON()" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Export Backup JSON</button>
+                <label class="px-4 py-2 rounded-xl border border-slate-300 font-bold cursor-pointer hover:bg-slate-50">
+                  Import JSON <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+                </label>
+              </div>
+              <div class="pt-3 border-t border-slate-200">
+                <h4 class="font-bold text-xs text-red-600 mb-1">Zona Bahaya — Reset Data Transaksi</h4>
+                <p class="text-[11px] text-slate-500 mb-2">Menghapus seluruh penjualan, pembelian, invoice, kasbon, gaji, pengeluaran, dan pergerakan stok ke 0. Profil, logo, dan sandi tetap aman.</p>
+                <button type="button" onclick="openResetTransactionsModal()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1.5">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i> Reset Semua Data Transaksi
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-5 bg-white rounded-2xl border p-5">
+          <h3 class="font-bold text-sm mb-2">Audit Log Aktivitas Terbaru</h3>
+          <div class="max-h-48 overflow-y-auto divide-y text-xs">
+            ${db.auditLogs.slice(0, 20).map(l => `<div class="py-1.5 flex justify-between gap-2"><span><strong class="text-orange-600">[${l.role}]</strong> ${l.action}</span><span class="text-slate-400 shrink-0">${l.time}</span></div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function handleLogoUpload(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { db.settings.logoBase64 = ev.target.result; saveDB(); applyBrandLogo(); showToast('Logo diperbarui!'); };
+      r.readAsDataURL(f);
+    }
+    function saveSettingsProfile(e) {
+      e.preventDefault();
+      db.settings.companyName = document.getElementById('setComp').value;
+      db.settings.address = document.getElementById('setAddr').value;
+      db.settings.phone = document.getElementById('setPhone').value;
+      db.settings.bankInfo = document.getElementById('setBank').value;
+      addAudit('Update profil perusahaan');
+      applyBrandLogo();
+      showToast('Profil perusahaan disimpan.');
+    }
+    function saveSettingsSecurity(e) {
+      e.preventDefault();
+      const ap = document.getElementById('setAdminPass').value.trim();
+      const ip = document.getElementById('setInvPass').value.trim();
+      if (ap) db.settings.adminPass = ap;
+      if (ip) db.settings.investorPass = ip;
+      db.settings.profitSplit = {
+        company: Number(document.getElementById('setSpComp').value) || 50,
+        emergency: Number(document.getElementById('setSpEmg').value) || 30,
+        investor: Number(document.getElementById('setSpInv').value) || 20
+      };
+      addAudit('Update sandi / persentase bagi hasil');
+      showToast('Pengaturan keamanan & bagi hasil disimpan.');
+    }
+    function downloadBackupJSON() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+      a.download = `DIFERD-ART-Backup-${todayISO()}.json`;
+      a.click();
+      showToast('Backup JSON diunduh.');
+    }
+    function importBackupJSON(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          db = JSON.parse(ev.target.result);
+          saveDB();
+          applyBrandLogo();
+          renderSettings(document.getElementById('mainContent'));
+          showToast('Database berhasil dipulihkan!');
+        } catch (err) { showToast('File JSON tidak valid.', 'error'); }
+      };
+      r.readAsText(f);
+    }
+
+    function openResetTransactionsModal() {
+      openModal('Konfirmasi Reset Data Transaksi', `
+        <div class="space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800">
+            <strong>Peringatan:</strong> Tindakan ini akan menghapus seluruh data transaksi (Penjualan, Pembelian, Invoice, Order Produksi, Mockup, Gaji Borongan, Kasbon, Pengeluaran, dan Pergerakan Stok) secara permanen. Pengaturan perusahaan, logo, dan sandi <strong>tidak akan dihapus</strong>.
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Ketik <span class="font-mono text-red-600">RESET</span> untuk mengonfirmasi:</label>
+            <input id="resetConfirmText" type="text" placeholder="Ketik RESET" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 uppercase" />
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="resetConfirmCheck" type="checkbox" class="rounded border-slate-300 text-red-600" />
+            <span>Saya memahami bahwa data yang sudah direset tidak dapat dikembalikan kecuali dari Backup JSON.</span>
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-semibold">Batal</button>
+            <button type="button" onclick="executeResetTransactions()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold">Ya, Reset Sekarang</button>
+          </div>
+        </div>
+      `, '', 'max-w-md');
+    }
+
+    function executeResetTransactions() {
+      const txt = (document.getElementById('resetConfirmText')?.value || '').trim().toUpperCase();
+      const chk = document.getElementById('resetConfirmCheck')?.checked;
+      if (txt !== 'RESET' || !chk) {
+        showToast('Ketik RESET dan centang konfirmasi terlebih dahulu.', 'error');
+        return;
+      }
+      db.sales = [];
+      db.purchases = [];
+      db.stockMovements = [];
+      db.mockups = [];
+      db.payroll = [];
+      db.advances = [];
+      db.expenses = [];
+      db.emergencyFundLogs = [];
+      db.investorDistributions = [];
+      db.inventory = db.inventory.map(it => ({ ...it, initial: 0, inQty: 0, outQty: 0 }));
+      addAudit('RESET semua data transaksi ke kondisi bersih (0)');
+      closeModal();
+      renderSettings(document.getElementById('mainContent'));
+      showToast('Semua data transaksi berhasil direset ke 0.');
+    }
+
+    /*************************************************************************
+     * 15. PORTAL KONSUMEN (TRACKING PO & MOCKUP)
+     *************************************************************************/
+    function renderCustomerPortal(sale) {
+      const idx = PRODUCTION_STAGES.indexOf(sale.productionStatus);
+      const pct = Math.max(8, Math.round(((idx + 1) / PRODUCTION_STAGES.length) * 100));
+      const mockup = db.mockups.find(m => m.invoiceId === sale.id);
+      document.getElementById('customerPortalContent').innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+          <div class="flex flex-wrap justify-between gap-2 border-b pb-4">
+            <div><div class="text-xs text-slate-500">Nomor Invoice</div><div class="text-xl font-extrabold font-mono">${sale.id}</div><div class="text-sm font-semibold">${sale.customerName}</div></div>
+            <div class="text-right"><div class="text-xs text-slate-500">Status Pembayaran</div><div class="text-base font-extrabold text-orange-600">${sale.paymentStatus}</div><div class="text-xs">Sisa: <strong>${formatIDR(sale.remaining)}</strong></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1.5"><span>Progres Produksi: ${sale.productionStatus}</span><span>${pct}%</span></div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-orange-600 to-red-600 transition-all" style="width:${pct}%"></div></div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-[11px]">
+              ${PRODUCTION_STAGES.map((st, i) => `<div class="p-2 rounded-lg border ${i <= idx ? 'bg-orange-50 border-orange-300 text-orange-800 font-bold' : 'bg-slate-50 text-slate-400'}">${i + 1}. ${st}</div>`).join('')}
+            </div>
+          </div>
+          ${mockup ? `<div class="border-t pt-4"><h4 class="font-bold text-sm mb-2">Mockup Desain Pesanan</h4><div class="p-4 bg-slate-50 rounded-2xl border">${renderManualMockupView(mockup)}</div><p class="text-[11px] text-slate-600 mt-2"><strong>Ukuran Cetak:</strong> ${mockup.printSizeNote || '-'} | <strong>Status:</strong> ${mockup.status}</p></div>` : ''}
+        </div>
+      `;
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      applyBrandLogo();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
